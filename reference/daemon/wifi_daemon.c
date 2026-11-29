@@ -1305,73 +1305,31 @@ static int channel_to_freq(void)
     return 5000 + ch * 5;
 }
 
+static bool ap_is_up(void)
+{
+    char out[2048];
+    if (sh_out(out, sizeof(out), "iw dev wlan0 info 2>/dev/null") != 0)
+        return false;
+    return strstr(out, "type AP") != NULL;
+}
+
+/* AP mode without ConnMan: wpa_supplicant in AP mode + busybox udhcpd.
+ * ConnMan's [WiFi] Enable=false removes the technology object on this
+ * vendor build, so its tether path fails; these scripts own wlan0
+ * directly. See docs/01-wifi.md. */
 static bool ap_start(void)
 {
-    char ssid_q[256], psk_q[256];
-    shq(ssid_q, sizeof(ssid_q), g_cfg.cp_ssid);
-    shq(psk_q, sizeof(psk_q), g_cfg.cp_psk);
-    int freq = channel_to_freq();
-
-    if (!ensure_wifi_ready(true)) {
-        set_msg("CarPlay AP: WiFi stack not ready");
+    log_msg("AP: starting wpa_supplicant AP mode (%d MHz, no ConnMan)",
+            channel_to_freq());
+    int rc = sh("/rw_data/wifi/ap-up.sh >/dev/null 2>&1");
+    if (rc != 0) {
+        char tail[256] = "";
+        log_tail("/rw_data/wifi/ap.log", tail, sizeof(tail));
+        set_msg("AP failed: %s", tail[0] ? trim(tail) : "ap-up.sh");
         return false;
     }
-
-    sh("connmanctl tether_carplay_ie wifi off 2>/dev/null");
-    sh("connmanctl tether wifi off 2>/dev/null");
-    sh("connmanctl enable wifi 2>/dev/null");
-    sh("wpa_cli -p " WPA_CTRL_DIR " -i wlan0 disconnect 2>/dev/null");
-    iface_up();
-
-    /* This vendor connmanctl parses tether options, not positionals.
-     * Verified by executing the car binary with its own loader:
-     *   tether wifi on <ssid> <psk> --hidden no --frequency 5180 --maxsta 2
-     *            --appinfo 1
-     * Positional "<hidden> <frequency> <maxsta>" yields
-     * "unknown option [?][no]" and "unknown option [?][5180]" - the exact
-     * errors in the on-car log.  --appinfo 1 marks the AP as CarPlay. */
-    char out[4096] = "";
-    int rc = sh_out(out, sizeof(out),
-                    "connmanctl tether wifi on %s %s --hidden %s "
-                    "--frequency %d --maxsta %d --appinfo 1 2>&1",
-                    ssid_q, psk_q, g_cfg.cp_hidden ? "yes" : "no", freq,
-                    g_cfg.cp_max_sta);
-    log_msg("tether 5GHz rc=%d out=%s", rc, trim(out));
-
-    bool up = false;
-    for (int i = 0; i < 20 && !up; i++) {
-        if (tethering_on(NULL, 0)) up = true;
-        else usleep(500000);
-    }
-
-    if (!up) {
-        /* 5 GHz / channel 36 may be rejected by the driver or regdomain.
-         * Retry on 2.4 GHz channel 6 and remember it if that works. */
-        rc = sh_out(out, sizeof(out),
-                    "connmanctl tether wifi on %s %s --hidden %s "
-                    "--frequency %d --maxsta %d --appinfo 1 2>&1",
-                    ssid_q, psk_q, g_cfg.cp_hidden ? "yes" : "no", 2437,
-                    g_cfg.cp_max_sta);
-        log_msg("tether 2.4GHz rc=%d out=%s", rc, trim(out));
-        for (int i = 0; i < 20 && !up; i++) {
-            if (tethering_on(NULL, 0)) up = true;
-            else usleep(500000);
-        }
-        if (up) {
-            g_cfg.cp_band = 1;
-            g_cfg.cp_channel = 6;
-            config_save();
-            log_msg("CarPlay AP fell back to 2.4 GHz channel 6");
-        }
-    }
-    if (up) return true;
-
-    char tech[4096];
-    if (sh_out(tech, sizeof(tech), "connmanctl technologies 2>/dev/null") == 0)
-        log_msg("technologies after tether failure: %s", trim(tech));
-    set_msg("CarPlay AP failed: %s",
-            out[0] ? trim(out) : "tether did not come up");
-    return false;
+    set_msg("AP running (SSID=%s, %d MHz)", g_cfg.cp_ssid, channel_to_freq());
+    return true;
 }
 
 static void carplay_fw_close(void);
@@ -1379,8 +1337,7 @@ static void carplay_fw_close(void);
 static void ap_stop(void)
 {
     carplay_fw_close();
-    sh("connmanctl tether_carplay_ie wifi off 2>/dev/null");
-    sh("connmanctl tether wifi off 2>/dev/null");
+    sh("/rw_data/wifi/ap-down.sh >/dev/null 2>&1");
 }
 
 static bool json_get_string_value(const char *path, const char *key,
@@ -2253,8 +2210,16 @@ static bool client_connman_agent(const char *service)
 static bool client_apply_static(void)
 {
     char cur[64] = "";
-    if (wlan_ip(cur, sizeof(cur))) return true;
     if (!g_cfg.static_ip[0]) return false;
+    if (wlan_ip(cur, sizeof(cur))) {
+        if (!strcmp(cur, g_cfg.static_ip)) return true;
+        /* A leftover address from another profile (for example the AP's
+         * 10.10.0.1) used to make the "has an IP" check pass and left the
+         * car associated but unreachable. Flush and pin the profile. */
+        log_msg("client: wrong address %s, want %s; flushing",
+                cur, g_cfg.static_ip);
+        sh("ip addr flush dev wlan0 2>/dev/null");
+    }
     sh("ifconfig wlan0 %s netmask %s up", g_cfg.static_ip, g_cfg.static_mask);
     if (g_cfg.static_gw[0]) {
         if (sh("ip route replace default via %s dev wlan0 2>/dev/null",
@@ -2317,7 +2282,9 @@ static bool client_connect(void)
         int sig = 0;
         wlan_link(cur_ssid, sizeof(cur_ssid), &sig);
         bool keep = cur_ssid[0] && !strcmp(cur_ssid, g_cfg.ssid) &&
-                    wlan_ip(cur_ip, sizeof(cur_ip));
+                    wlan_ip(cur_ip, sizeof(cur_ip)) &&
+                    (!g_cfg.static_ip[0] ||
+                     !strcmp(cur_ip, g_cfg.static_ip));
         if (keep && g_cfg.client_bssid[0]) {
             char cur_bssid[32] = "";
             wpa_bssid(cur_bssid, sizeof(cur_bssid));
@@ -2800,17 +2767,14 @@ static bool apply_mode_work(bool pair)
         return true;
     }
 
-    if (!ensure_wifi_ready(false))
-        return false;
-
     if (g_cfg.mode == MODE_CLIENT) {
+        if (!ensure_wifi_ready(false))
+            return false;
         ap_stop();
         carplay_ie_off();
         bool ok = client_connect();
-        /* Capture the real association/DHCP error before ssh_start() can
-         * replace g_last_msg with "SSH deferred: no WLAN IP".  That
-         * overwrite made every client failure look like an SSH problem in
-         * the on-car log. */
+        /* Capture the real association error before ssh_start() can
+         * replace g_last_msg with "SSH deferred: no WLAN IP". */
         char why[256] = "";
         if (!ok) str_copy(why, sizeof(why), g_last_msg);
         if (g_cfg.ssh_enabled) ssh_start();
@@ -2820,29 +2784,19 @@ static bool apply_mode_work(bool pair)
         return ok;
     }
 
-    /* MODE_CARPLAY */
+    /* MODE_CARPLAY = AP mode. Plain 5 GHz hot-spot owned by
+     * wpa_supplicant + udhcpd; ConnMan is bypassed on purpose. */
     if (pair)
         bt_pair_start();
     client_disconnect();
     if (!ap_start()) {
-        set_msg("CarPlay AP failed to start (SSID=%s)", g_cfg.cp_ssid);
+        set_msg("AP failed to start (SSID=%s)", g_cfg.cp_ssid);
         config_save();
         return false;
     }
     carplay_fw_open();
-    bool ie_ok = carplay_ie_on();
-    ensure_carplay_services();
-
-    bool vbt_changed = false;
-    vbt_set_wireless_carplay(true, &vbt_changed);
-    restart_vbtd_if_needed(vbt_changed);
-
     if (g_cfg.ssh_enabled) ssh_start();
-    char ap_ssid[80] = {0};
-    tethering_on(ap_ssid, sizeof(ap_ssid));
-    set_msg("CarPlay AP running (SSID=%s, %d MHz)%s",
-            ap_ssid[0] ? ap_ssid : g_cfg.cp_ssid, channel_to_freq(),
-            ie_ok ? "" : " - CarPlay IE not set");
+    set_msg("AP running (SSID=%s, %d MHz)", g_cfg.cp_ssid, channel_to_freq());
     config_save();
     return true;
 }
@@ -3015,7 +2969,9 @@ static void watchdog(void)
         } else if (g_apply_pid == 0) {
             char ip[64] = "";
             if (wpa_state_completed()) {
-                if (!wlan_ip(ip, sizeof(ip)))
+                if (!wlan_ip(ip, sizeof(ip)) ||
+                    (g_cfg.static_ip[0] &&
+                     strcmp(ip, g_cfg.static_ip)))
                     client_apply_static();
             } else if (now - g_last_apply_ms > 15000) {
                 log_msg("watchdog: client not associated; re-applying");
@@ -3023,7 +2979,7 @@ static void watchdog(void)
             }
         }
     } else if (g_apply_pid == 0 && g_cfg.mode == MODE_CARPLAY &&
-               !tethering_on(NULL, 0)) {
+               !ap_is_up()) {
         if (now - g_last_apply_ms > 15000) {
             log_msg("watchdog: CarPlay AP down; re-applying");
             apply_mode(false);
@@ -3070,7 +3026,9 @@ static void build_status(char *out, size_t n)
     char ssid[80] = "";
     int signal = 0;
     char ap_ssid[80] = "";
-    bool ap_on = tethering_on(ap_ssid, sizeof(ap_ssid));
+    if (g_cfg.cp_ssid[0])
+        str_copy(ap_ssid, sizeof(ap_ssid), g_cfg.cp_ssid);
+    bool ap_on = ap_is_up();
     int clients = ap_on ? ap_clients() : 0;
     bool connected = wlan_ip(ip, sizeof(ip));
     bool carplay_svc = sh("systemctl is-active --quiet carplay_iAP2.service 2>/dev/null") == 0;
@@ -3198,7 +3156,7 @@ static void scan_networks(char *out, size_t n)
 
     /* Scanning must not change the configured mode: the client-mode
      * watchdog would auto-connect without the user asking for it. */
-    if (g_cfg.mode == MODE_CARPLAY && tethering_on(NULL, 0)) {
+    if (g_cfg.mode == MODE_CARPLAY && ap_is_up()) {
         snprintf(out, n,
                  "{\"ok\":false,\"error\":\"Stop the CarPlay AP before scanning\"}\n");
         return;

@@ -74,6 +74,13 @@ static profile. All IPs/SSIDs below are examples; replace them.
   their descriptors open; a rename would leak the space on the 1.2 GB
   `/rw_data` partition)
 
+> **Never enable ConnMan WiFi after setup.** Do **not** run
+> `connmanctl enable wifi` and do **not** set `[WiFi] Enable=true` in
+> `/var/lib/connman/settings`. ConnMan then owns `wlan0` with its own
+> supplicant; the daemon talks to that instance instead of ours and the
+> network is rejected (`client: supplicant rejected the network '…'`).
+> The car associates but stays without an IP. Keep `[WiFi] Enable=false`.
+
 Reference: `reference/daemon/wifi_daemon.c`, service unit in
 `reference/systemd/wifi-daemon.service`.
 
@@ -145,7 +152,7 @@ only needs the page instance; do not redistribute the OEM file.
 - `POST /client/join?ssid=…&psk=…[&ip=…&gw=…&mask=…]` — join and apply the
   static profile. This is the only join path that persists `static_ip`.
 - `POST /mode?value=client|carplay|off` — switch mode directly.
-- `POST /carplay/start` / `POST /carplay/stop` — 5 GHz AP (ConnMan tether).
+- `POST /carplay/start` / `POST /carplay/stop` — AP (wpa_supplicant + udhcpd).
 - `POST /store/run?name=…` — run a script from the PEN `store/` directory.
 - `GET /ping?host=…` — 2-packet ping from the car.
 - `GET /logs?source=daemon|wpa|ssh` — live console.
@@ -349,47 +356,32 @@ page or a script reachable before changing networks.
 The WiFi page has an **Access Point** card with the live state, SSID, psk,
 band, channel, client count and a **Ligar/Desligar AP** button.
 
-> Status: the card, routes and 5 GHz config are installed and the client/AP
-> switch is implemented; the AP had not been started on air at the time of
-> writing, because it drops the client link and SSH. Treat the radio
-> behaviour below as source-derived until exercised on the unit.
-
-- Start: `POST /carplay/start` — sets `mode=carplay`, `wlan_on=1` and
-  starts the AP.
-- Stop: `POST /mode?value=client` — returns to client mode and reconnects
-  the saved SSID (this is what the card's *Desligar AP* does).
-- The AP is **ConnMan tethering**, not hostapd:
-  `connmanctl tether wifi on <ssid> <psk> --hidden no --frequency <freq>
-  --maxsta <n> --appinfo 1`. The daemon also opens the firewall/NAT and
-  the CarPlay IE/vbt hooks; that is harmless for a plain hot-spot.
-- 5 GHz is selected by `carplay_band=5` and `carplay_channel=36`
-  (5180 MHz):
-
-  ```ini
-  carplay_ssid=<AP_SSID>
-  carplay_psk=<AP_PSK>
-  carplay_band=5
-  carplay_channel=36
-  carplay_max_sta=2
-  ```
-
-- If the 5 GHz tether fails, the daemon retries 2.4 GHz channel 6 **and
-  saves that choice**. Check `/status`:
-
-  ```sh
-  # carplay_band: 2 = 5 GHz, 1 = 2.4 GHz
-  bash -c 'exec 3<>/dev/tcp/127.0.0.1/8090; \
-    printf "GET /status HTTP/1.0\r\n\r\n" >&3; cat <&3' | tail -1
-  ```
-
-  If it reports `1`, the driver/regdomain rejected 5180; set the band back
-  to 5 and restart the AP when the radio is in a good state.
+- Start: `POST /carplay/start`; stop: `POST /mode?value=client` (the
+  card's *Desligar AP*).
+- The daemon runs a **plain AP without ConnMan**:
+  - `/rw_data/wifi/ap-up.sh` stops ConnMan/OEM and every supplicant,
+    writes `/rw_data/wifi/ap-wpa.conf` (`mode=2`, `frequency=…`), starts
+    `wpa_supplicant` on `wlan0`, assigns `10.10.0.1/24` and starts
+    `busybox udhcpd` (`10.10.0.10–50`).
+  - `/rw_data/wifi/ap-down.sh` kills the AP supplicant/udhcpd and flushes
+    the interface; client mode then starts our station supplicant again.
+  - The AP is 5 GHz with `carplay_band=5`/`carplay_channel=40` (5200 MHz),
+    or 2.4 GHz with `carplay_band=2.4`/channel 6.
+- **The 5 GHz AP does not start on this unit.** `cfg80211` reports
+  `country 00` and every 5 GHz channel as `PASSIVE-SCAN` (no IR).
+  `wl -i wlan0 country PT` changes the Broadcom driver country but not
+  cfg80211 (there is no CRDA/`regulatory.bin`), and wpa_supplicant logs
+  `Failed to start AP functionality`. A 5 GHz AP needs CRDA/regulatory.db
+  (or `cfg80211.ieee80211_regdom=PT` at boot). The **2.4 GHz AP is allowed**
+  by the current regdomain (2402–2472 has IR).
+- Do **not** use ConnMan tethering (`connmanctl tether wifi on`): after
+  client mode disabled its WiFi technology, this vendor build answers
+  `Method "SetProperty" ... doesn't exist` and the AP never starts.
 - **Starting the AP disconnects the client link and drops SSH.** The card
   keeps working on screen; *Desligar AP* restores the client connection.
-  Keep `wifi-ap-off` on the PEN as a second recovery path.
-- The AP shares the car's uplink through ConnMan; verify with a phone. The
-  car's cellular data policy is a separate concern — the AP does not force
-  traffic through the Hyundai modem by itself.
+  Keep `wifi-ap-off`/`recover` on the PEN as recovery paths.
+- The AP has no NAT to the car's cellular modem (traffic policy): a phone
+  can connect and use local services, but there is no internet through it.
 
 ## Diagnosing
 
