@@ -67,6 +67,16 @@ Item {
     property string clientSsid: ""
     property string clientBssid: ""
     property string clientFreq: ""
+    property bool apActive: false
+    property string apSsid: ""
+    property int apClients: 0
+    property string carplaySsid: ""
+    property string carplayPsk: ""
+    property int carplayBand: 2
+    property int carplayChannel: 36
+    readonly property bool ap5g: carplayBand !== 1
+    readonly property int apFreq: ap5g ? 5000 + carplayChannel * 5
+                                      : 2407 + carplayChannel * 5
     property string daemonMessage: ""
     property string daemonVer: ""
 
@@ -101,7 +111,8 @@ Item {
 
     // ---- helpers -------------------------------------------------------
     readonly property string modeText: mode === "client" ? "Client"
-                                     : mode === "carplay" ? "CarPlay AP"
+                                     : mode === "carplay"
+                                       ? (ap5g ? "AP 5 GHz" : "AP 2.4 GHz")
                                      : "Off"
     readonly property string sshCommand: "ssh car@" + (ip !== "" ? ip : "<car-ip>")
                                          + " -p " + sshPort
@@ -136,6 +147,14 @@ Item {
         clientSsid = d.client_ssid || ""
         clientBssid = d.client_bssid || ""
         clientFreq = d.client_freq || ""
+        apActive = d.ap_active === true
+        apSsid = d.ap_ssid || ""
+        apClients = (typeof d.ap_clients === "number") ? d.ap_clients : 0
+        carplaySsid = d.carplay_ssid || ""
+        carplayPsk = d.carplay_psk || ""
+        carplayBand = (typeof d.carplay_band === "number") ? d.carplay_band : 2
+        carplayChannel = (typeof d.carplay_channel === "number")
+                         ? d.carplay_channel : 36
         daemonMessage = d.message || ""
         daemonVer = d.version || ""
         dumpState = d.dump_state || "idle"
@@ -760,14 +779,18 @@ Item {
                 QText {
                     x: 28
                     y: 12
-                    text: root.mode === "client" && root.ip !== ""
-                          ? "Ligado a " + (root.clientSsid !== "" ? root.clientSsid : root.ssid)
-                            + (root.clientFreq !== "" ? "   \u00b7   " + root.clientFreq : "")
-                          : (root.wlanOn ? "A ligar\u2026" : "WiFi desligado")
+                    text: root.apActive
+                          ? "AP " + (root.ap5g ? "5 GHz" : "2.4 GHz")
+                            + " · " + (root.apSsid !== "" ? root.apSsid
+                                                          : root.carplaySsid)
+                          : (root.mode === "client" && root.ip !== ""
+                             ? "Ligado a " + (root.clientSsid !== "" ? root.clientSsid : root.ssid)
+                               + (root.clientFreq !== "" ? "   \u00b7   " + root.clientFreq : "")
+                             : (root.wlanOn ? "A ligar\u2026" : "WiFi desligado"))
                     font.pixelSize: ConstantModel.FONT_SIZE_21
                     elide: Text.ElideRight
                     width: 600
-                    color: root.mode === "client" && root.ip !== ""
+                    color: (root.apActive || (root.mode === "client" && root.ip !== ""))
                            ? "#4CAF50" : HomeThemeHelper.normalTextColor
                 }
                 QText {
@@ -805,6 +828,132 @@ Item {
                     buttonEnabled: root.serviceOk && !root.applying
                     onClicked: root.post("/client/band?value="
                                          + (root.band5g ? "2.4" : "5"))
+                }
+            }
+
+            // ---- AP mode (hot-spot em 5 GHz) ---------------------------
+            Rectangle {
+                x: 0
+                y: 444
+                width: 1180
+                height: 180
+                radius: 14
+                color: ConstantModel.GENERAL_COLOR_BUTTON_GREY
+                border.color: root.apActive ? "#4CAF50"
+                                            : ConstantModel.GENERAL_COLOR_FOCUS_GREY
+                border.width: 1
+
+                QText {
+                    x: 28
+                    y: 14
+                    text: "Access Point"
+                    font.pixelSize: ConstantModel.FONT_SIZE_18
+                    color: "#9A9A9A"
+                }
+                QText {
+                    x: 28
+                    y: 40
+                    text: root.apActive ? "Ligado" : "Desligado"
+                    font.pixelSize: 34
+                    textBold: true
+                    color: root.apActive ? "#4CAF50" : HomeThemeHelper.normalTextColor
+                }
+                QText {
+                    x: 28
+                    y: 88
+                    width: 180
+                    text: root.ap5g ? "5 GHz" : "2.4 GHz"
+                    font.pixelSize: ConstantModel.FONT_SIZE_21
+                    color: root.ap5g ? "#4CAF50" : "#FFB300"
+                }
+
+                Rectangle { x: 220; y: 16; width: 1; height: 148; color: "#3A3A3A" }
+
+                QText {
+                    x: 252
+                    y: 14
+                    text: "SSID"
+                    font.pixelSize: ConstantModel.FONT_SIZE_18
+                    color: "#9A9A9A"
+                }
+                QText {
+                    x: 252
+                    y: 40
+                    width: 290
+                    text: root.carplaySsid !== "" ? root.carplaySsid : "--"
+                    font.pixelSize: ConstantModel.FONT_SIZE_30
+                    textBold: true
+                    elide: Text.ElideRight
+                    color: HomeThemeHelper.normalTextColor
+                }
+                QText {
+                    x: 252
+                    y: 88
+                    width: 290
+                    text: root.carplayPsk !== "" ? "psk " + root.carplayPsk : ""
+                    font.pixelSize: ConstantModel.FONT_SIZE_18
+                    elide: Text.ElideRight
+                    color: "#9A9A9A"
+                }
+                QText {
+                    x: 252
+                    y: 118
+                    width: 290
+                    text: root.apActive && root.apSsid !== "" ? "a anunciar" : ""
+                    font.pixelSize: ConstantModel.FONT_SIZE_18
+                    color: "#4CAF50"
+                }
+
+                Rectangle { x: 566; y: 16; width: 1; height: 148; color: "#3A3A3A" }
+
+                QText {
+                    x: 598
+                    y: 14
+                    text: "Canal"
+                    font.pixelSize: ConstantModel.FONT_SIZE_18
+                    color: "#9A9A9A"
+                }
+                QText {
+                    x: 598
+                    y: 40
+                    width: 200
+                    text: "ch " + root.carplayChannel
+                    font.pixelSize: ConstantModel.FONT_SIZE_30
+                    textBold: true
+                    color: HomeThemeHelper.normalTextColor
+                }
+                QText {
+                    x: 598
+                    y: 88
+                    text: root.apFreq + " MHz"
+                    font.pixelSize: ConstantModel.FONT_SIZE_18
+                    color: "#9A9A9A"
+                }
+                QText {
+                    x: 598
+                    y: 118
+                    text: root.apClients + " cliente(s)"
+                    font.pixelSize: ConstantModel.FONT_SIZE_18
+                    color: "#9A9A9A"
+                }
+
+                WifiButton {
+                    x: 940
+                    y: 26
+                    width: 210
+                    label: root.apActive ? "Desligar AP" : "Ligar AP"
+                    buttonEnabled: root.serviceOk && !root.applying
+                    onClicked: root.post(root.apActive ? "/mode?value=client"
+                                                       : "/carplay/start")
+                }
+                QText {
+                    x: 940
+                    y: 88
+                    width: 210
+                    text: "SSH cai ao ligar o AP"
+                    font.pixelSize: ConstantModel.FONT_SIZE_18
+                    elide: Text.ElideRight
+                    color: "#FFB300"
                 }
             }
         }

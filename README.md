@@ -63,14 +63,14 @@ charging, heater/V2L and the status footer.*
 
 - **Documentation** of the problems, diagnosis and fixes:
   - [WiFi: WPA2/WPA3 handshake failure, static IP, single-owner daemon,
-    UI, fast reconnect](docs/01-wifi.md)
+    5 GHz client/AP, UI, fast reconnect](docs/01-wifi.md)
   - [Battery page, I-CAN signals, gauge, charging, V2L and limitations](docs/02-battery.md)
   - [Charge Port button → Home Assistant webhook → smart plug](docs/03-home-assistant.md)
   - [Interior/exterior temperature tile](docs/04-climate.md)
   - [Sensor/state catalogue and what is not available](docs/05-sensors.md)
-  - [Android Auto findings: no AA stack in this firmware](docs/06-aa.md)
+  - [Android Auto findings: the factory stack is present](docs/06-aa.md)
   - [Install, backup and rollback notes](docs/07-install.md)
-  - [Prior art: review of a related Gen5W VM research repository](docs/08-prior-art.md)
+  - [Prior art: reviews of related Gen5W AA and VM research](docs/08-prior-art.md)
   - [Slow UI: measure processes, memory and QML caches](docs/09-performance.md)
 - **Reference code** (first-party files, sanitised):
   - `reference/qml/` — `WifiPage.qml`, `BatteryPage.qml`, `ClimateTile.qml`,
@@ -79,6 +79,7 @@ charging, heater/V2L and the status footer.*
   - `reference/systemd/` — service units
 - **Scripts and examples**:
   - `scripts/install-wifi-ui.sh`, `scripts/wifi-always-on.sh`
+  - `scripts/wifi-5g.sh`, `scripts/wifi-ap-on.sh`, `scripts/wifi-ap-off.sh`
   - `scripts/install-wifi-page.sh`, `scripts/install-battery-page.sh`
   - `scripts/add-climate-tile.py`
   - `scripts/install-door-hook.sh`, `scripts/install-ui-fixes.sh`
@@ -103,13 +104,15 @@ package layout; it is not a standalone build.
 | WiFi UI (tabs, scan, Ping, Log) | **Car-validated** | New page installed; tabs visible; Ping/Log/Redes working |
 | WiFi daemon (single owner, static IP, boot_off=0) | **Car-validated** | `wpa_state=COMPLETED`, internet, SSH; no ConnMan WiFi |
 | WiFi fast reconnect + BSSID pin | **Car-validated** | retry 15 s, boot grace 20 s, `scan_ssid=1`, pin to the stronger AP |
-| Scan with BSSID/freq + IP presets | **Car-validated / one path WIP** | `/scan` tested; join-with-IP not exercised end-to-end on a second SSID |
+| Scan with BSSID/freq + IP presets | **Car-validated** | `/scan` tested; join-with-IP exercised end-to-end on a second (5 GHz) SSID |
+| 5 GHz client (dedicated SSID, same VLAN) | **Car-validated** | 5200 MHz, same static IP, 117–195 Mbit/s vs 65–72 on 2.4 GHz |
+| 5 GHz AP mode | **Implemented; start not yet exercised** | ConnMan tether `carplay_band=5`/ch 36; UI card + scripts; starting it drops client SSH |
 | Battery page + gauge + instant power | **Car-validated** | negative regen, peak/regen, capacity, charge/V2L, conditioning/winter |
 | Battery daemon + charge-door hook | **Car-validated** | `/chargedoor` tests, hook fired, HA webhooks triggered |
 | Charge Port → HA → plug | **Car-validated** | webhook + automation + physical plug confirmed |
 | Climate tile (INT/EXT) | **Car-validated (visual)** | driver set temp + exterior; no measured cabin sensor |
 | Sensor catalogue | **Car-observed / derived** | names/IDs from the owner's firmware; not every bit layout validated |
-| Android Auto wireless | **Blocked** | this firmware has no AA projection stack; see docs/06 |
+| Android Auto | **Offline-validated (stack); wired/wireless WIP** | seven hashes match the referenced build; no phone session yet; see docs/06 |
 
 ---
 
@@ -123,7 +126,10 @@ package layout; it is not a standalone build.
    stalled in `4WAY_HANDSHAKE`), and apply a **static IPv4 address** because
    there is no DHCP client in the payload. Boot starts with the radio on
    (`boot_off=0`), the watchdog retries every 15 s, and the driver is pinned
-   to the AP with the best signal at the parking spot.
+   to the AP with the best signal at the parking spot. A dedicated **5 GHz
+   SSID on the same VLAN** kept the same static address and gave ~2–3× the
+   throughput of 2.4 GHz; the AP mode is also 5 GHz (`carplay_band=5`,
+   channel 36).
 3. **Battery**: one of the head unit's CAN interfaces (`can0`/`can1`,
    depending on enumeration; this car used `can1`) is I-CAN. `0x2FC` gives
    SoC and the
@@ -139,10 +145,11 @@ package layout; it is not a standalone build.
 5. **Climate tile**: `INT` is the driver's set temperature
    (`appClimateModel.levelDriver`), `EXT` is the ambient temperature
    (`ambienTemp`). The car does not expose a measured cabin temperature.
-6. **AA**: the installed firmware has AirPlay/CarPlay projection only; the
-   `CAndroidAuto` gate found in another firmware is not present here.
-   Wireless AA would need an AA-capable projection stack first. The radio
-   hardware does support AP+STA (BCM4359, `wl apsta=1`).
+6. **AA**: the factory stack is present (`CAndroidAutoInterface`,
+   `DeviceManager`, `RfcommManager`, AA SPP UUID) and its hashes match the
+   referenced research build. Wired and wireless AA sessions are still
+   unvalidated; wireless needs SPP/AP/cold-start work with rollback. The
+   radio supports AP+STA (BCM4359, `wl apsta=1`).
 
 ---
 
@@ -164,9 +171,12 @@ This work is based on **SCOURGE** by
 contributors. The upstream project, its packages, runbooks and tests made
 this possible. See [`NOTICE`](NOTICE) and [`FORK.md`](FORK.md).
 
-The AA/VM research of
+The VM/security research of
 [NecktiedHummingbird/ioniq-5-Reverse-Engineering](https://github.com/NecktiedHummingbird/ioniq-5-Reverse-Engineering)
-was used as prior art; see [`docs/08-prior-art.md`](docs/08-prior-art.md).
+and the Gen5W AA notes of
+[MurzzZ/gen5w_l-s5w_l](https://github.com/MurzzZ/gen5w_l-s5w_l) were used as
+prior art; see [`docs/06-aa.md`](docs/06-aa.md) and
+[`docs/08-prior-art.md`](docs/08-prior-art.md).
 
 Licensed under **AGPL-3.0-only**; see [`LICENSE`](LICENSE). The `LICENSE`
 file keeps the upstream "or any later version" preamble; [`NOTICE`](NOTICE)

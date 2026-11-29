@@ -4,7 +4,19 @@
 # USB import format for the WiFi app (replace the placeholders).
 # The daemon applies the static address itself; there is no DHCP client on
 # the head unit.
+#
+# NOTE: this importer understands ssid/psk/carplay_*/ssh/mode, but NOT
+# static_ip (nor mask/gw). Importing a profile for a new subnet keeps the
+# previous address and the car will associate without a usable IP.
+# Use POST /client/join?ssid=...&psk=...&ip=...&gw=...&mask=... (or the UI
+# join dialog) when the network is on another VLAN/subnet.
 ssid=<YOUR_SSID>
 psk=<YOUR_PSK>
 ssh=1
 ssh_port=2222
+
+# Optional AP (5 GHz): band=5/channel 36. 2.4 GHz uses band=2.4/channel 6.
+# carplay_ssid=<YOUR_AP_SSID>
+# carplay_psk=<YOUR_AP_PSK>
+# carplay_band=5
+# carplay_channel=36
