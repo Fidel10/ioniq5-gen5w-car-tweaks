@@ -359,21 +359,26 @@ band, channel, client count and a **Ligar/Desligar AP** button.
 - Start: `POST /carplay/start`; stop: `POST /mode?value=client` (the
   card's *Desligar AP*).
 - The daemon runs a **plain AP without ConnMan**:
-  - `/rw_data/wifi/ap-up.sh` stops ConnMan/OEM and every supplicant,
-    writes `/rw_data/wifi/ap-wpa.conf` (`mode=2`, `frequency=…`), starts
-    `wpa_supplicant` on `wlan0`, assigns `10.10.0.1/24` and starts
-    `busybox udhcpd` (`10.10.0.10–50`).
-  - `/rw_data/wifi/ap-down.sh` kills the AP supplicant/udhcpd and flushes
-    the interface; client mode then starts our station supplicant again.
-  - The AP is 5 GHz with `carplay_band=5`/`carplay_channel=40` (5200 MHz),
-    or 2.4 GHz with `carplay_band=2.4`/channel 6.
-- **The 5 GHz AP does not start on this unit.** `cfg80211` reports
-  `country 00` and every 5 GHz channel as `PASSIVE-SCAN` (no IR).
-  `wl -i wlan0 country PT` changes the Broadcom driver country but not
-  cfg80211 (there is no CRDA/`regulatory.bin`), and wpa_supplicant logs
-  `Failed to start AP functionality`. A 5 GHz AP needs CRDA/regulatory.db
-  (or `cfg80211.ieee80211_regdom=PT` at boot). The **2.4 GHz AP is allowed**
-  by the current regdomain (2402–2472 has IR).
+  - `/rw_data/wifi/ap-up.sh` stops ConnMan/OEM and every supplicant. For
+    5 GHz it first primes the **vendor chanspec while the interface is
+    down**: `wl ap 1`, `wl country PT`, `wl chanspec 149/20`. It then
+    assigns `10.10.0.1/24` and only afterwards starts `wpa_supplicant`
+    (`mode=2`, `frequency=5745`). The *IP-before-supplicant* order is what
+    actually beacons on this unit.
+  - 2.4 GHz uses channel 6 and skips the vendor prime.
+  - `busybox udhcpd` serves `10.10.0.10–50`; `ap-down.sh` kills the AP
+    supplicant/udhcpd and flushes the interface.
+- **The FullMAC firmware only beacons 5 GHz on 149,153,157,161,165.**
+  There is no ch36–48 in its AP channel table (`wl chanspec 36/20` →
+  `Bad Channel`); ch36–48 remain usable in **client** mode because there
+  the car merely follows an AP that already beacons (it did 5200 MHz on
+  the Omada AP). In AP mode those channels fail with
+  `Failed to start AP functionality`.
+- The regdomain is **not** what makes the AP beacon. On kernel 4.1 the
+  CRDA stand-in is rejected (`NL80211_CMD_SET_REG` → `EINVAL`) and
+  `iw reg get` may stay `country 00`, yet **ch149 beacons anyway** once
+  the vendor chanspec is primed. (Car-observed on a Gen5W, 2026-11-30:
+  ch149/5745, `SCOURGE-AA`, `10.42.0.1`, DHCP lease.)
 - Do **not** use ConnMan tethering (`connmanctl tether wifi on`): after
   client mode disabled its WiFi technology, this vendor build answers
   `Method "SetProperty" ... doesn't exist` and the AP never starts.
