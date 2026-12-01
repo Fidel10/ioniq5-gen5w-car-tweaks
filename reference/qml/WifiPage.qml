@@ -55,9 +55,6 @@ Item {
     property bool driver: false
     property string ip: ""
     property string ssid: ""
-    // Optional: SSID that should preselect the 2.x subnet. Leave empty and
-    // use the "IOT 2.x" preset button in the join dialog instead.
-    property string iotSsid: ""
     property int wlanSignal: 0
     property bool sshActive: false
     property bool sshEnabled: false
@@ -95,8 +92,8 @@ Item {
     property bool kbSym: false
 
     // ---- ping ----------------------------------------------------------
-    readonly property var pingTargets: ["google.com", "192.168.1.1",
-                                        "192.168.2.1", "1.1.1.1"]
+    readonly property var pingTargets: ["google.pt", "192.168.0.1",
+                                        "192.168.50.1", "1.1.1.1"]
     property var pingStates: ({})
     property var pingQueue: []
     property bool pingBusy: false
@@ -299,12 +296,12 @@ Item {
         kbShift = false
         kbSym = false
         pskField.text = ""
-        if (iotSsid !== "" && ssidName === iotSsid) {
-            joinIp = "192.168.2.228"
-            joinGw = "192.168.2.1"
+        if (ssidName === "IOT" || ssidName === "IONIQ5-5G") {
+            joinIp = "192.168.50.228"
+            joinGw = "192.168.50.1"
         } else {
-            joinIp = "192.168.1.228"
-            joinGw = "192.168.1.1"
+            joinIp = "192.168.0.228"
+            joinGw = "192.168.0.1"
         }
         joinNote.text = "IP " + joinIp + "  \u00b7  gw " + joinGw
         joinNote.color = "#9A9A9A"
@@ -401,8 +398,8 @@ Item {
     function pingAll() {
         if (root.pingBusy) return
         root.pingStates = ({})
-        root.pingQueue = ["192.168.1.1", "192.168.2.1", "1.1.1.1"]
-        root.pingHost("google.com")
+        root.pingQueue = ["192.168.0.1", "192.168.50.1", "1.1.1.1"]
+        root.pingHost("google.pt")
     }
 
     function scanModelEmpty() {
@@ -702,7 +699,8 @@ Item {
                     x: 566
                     y: 40
                     width: 200
-                    text: (root.wlanOn && root.driver) ? root.signalWord(root.wlanSignal) : "--"
+                    text: (root.mode === "client" && root.wlanOn && root.driver)
+                          ? root.signalWord(root.wlanSignal) : "--"
                     font.pixelSize: ConstantModel.FONT_SIZE_30
                     textBold: true
                     elide: Text.ElideRight
@@ -712,7 +710,7 @@ Item {
                 QText {
                     x: 566
                     y: 88
-                    text: (root.wlanOn && root.driver)
+                    text: (root.mode === "client" && root.wlanOn && root.driver)
                           ? root.wlanSignal + " dBm" : "--"
                     font.pixelSize: ConstantModel.FONT_SIZE_18
                     color: "#9A9A9A"
@@ -726,7 +724,7 @@ Item {
                     radius: 3
                     color: "#2A2A2E"
                     Rectangle {
-                        width: (root.wlanOn && root.driver)
+                        width: (root.mode === "client" && root.wlanOn && root.driver)
                                ? parent.width * root.signalPct(root.wlanSignal) / 100 : 0
                         height: parent.height
                         radius: 3
@@ -808,7 +806,7 @@ Item {
                     x: 780
                     y: 26
                     width: 120
-                    label: "Ligar"
+                    label: "IOT"
                     buttonEnabled: root.serviceOk && !root.applying
                     onClicked: root.post("/client/connect")
                 }
@@ -840,7 +838,8 @@ Item {
                 radius: 14
                 color: ConstantModel.GENERAL_COLOR_BUTTON_GREY
                 border.color: root.apActive ? "#4CAF50"
-                                            : ConstantModel.GENERAL_COLOR_FOCUS_GREY
+                             : (root.mode === "carplay" ? "#FFB300"
+                                                        : ConstantModel.GENERAL_COLOR_FOCUS_GREY)
                 border.width: 1
 
                 QText {
@@ -853,10 +852,15 @@ Item {
                 QText {
                     x: 28
                     y: 40
-                    text: root.apActive ? "Ligado" : "Desligado"
+                    text: root.apActive ? "Ligado"
+                          : (root.mode === "carplay"
+                             ? (root.applying ? "A ligar\u2026" : "Falhou")
+                             : "Desligado")
                     font.pixelSize: 34
                     textBold: true
-                    color: root.apActive ? "#4CAF50" : HomeThemeHelper.normalTextColor
+                    color: root.apActive ? "#4CAF50"
+                           : (root.mode === "carplay" ? "#FFB300"
+                                                      : HomeThemeHelper.normalTextColor)
                 }
                 QText {
                     x: 28
@@ -941,10 +945,11 @@ Item {
                     x: 940
                     y: 26
                     width: 210
-                    label: root.apActive ? "Desligar AP" : "Ligar AP"
-                    buttonEnabled: root.serviceOk && !root.applying
-                    onClicked: root.post(root.apActive ? "/mode?value=client"
-                                                       : "/carplay/start")
+                    label: root.mode === "carplay" ? "Desligar AP" : "Ligar AP"
+                    buttonEnabled: root.serviceOk
+                                   && (!root.applying || root.mode === "carplay")
+                    onClicked: root.post(root.mode === "carplay"
+                                         ? "/mode?value=client" : "/carplay/start")
                 }
                 QText {
                     x: 940
@@ -1475,14 +1480,14 @@ Item {
                 width: 170
                 height: 32
                 radius: 16
-                color: root.joinIp === "192.168.1.228"
+                color: root.joinIp === "192.168.0.228"
                        ? "#3A3A3A" : ConstantModel.GENERAL_COLOR_BUTTON_GREY
-                border.color: root.joinIp === "192.168.1.228"
+                border.color: root.joinIp === "192.168.0.228"
                               ? "#8A8A8A" : ConstantModel.GENERAL_COLOR_FOCUS_GREY
                 border.width: 1
                 QText {
                     anchors.centerIn: parent
-                    text: "LAN 1.x"
+                    text: "Casa 0.x"
                     font.pixelSize: ConstantModel.FONT_SIZE_18
                     color: HomeThemeHelper.normalTextColor
                 }
@@ -1490,7 +1495,7 @@ Item {
                     anchors.fill: parent
                     onClicked: {
                         QML_Handler.qmlSendEvtKey(HMIEVENTS.EVT_HOME_SOUND_BEEP_PLAY)
-                        root.setJoinPreset("192.168.1.228", "192.168.1.1")
+                        root.setJoinPreset("192.168.0.228", "192.168.0.1")
                     }
                 }
             }
@@ -1500,14 +1505,14 @@ Item {
                 width: 170
                 height: 32
                 radius: 16
-                color: root.joinIp === "192.168.2.228"
+                color: root.joinIp === "192.168.50.228"
                        ? "#3A3A3A" : ConstantModel.GENERAL_COLOR_BUTTON_GREY
-                border.color: root.joinIp === "192.168.2.228"
+                border.color: root.joinIp === "192.168.50.228"
                               ? "#8A8A8A" : ConstantModel.GENERAL_COLOR_FOCUS_GREY
                 border.width: 1
                 QText {
                     anchors.centerIn: parent
-                    text: "IOT 2.x"
+                    text: "IOT 50.x"
                     font.pixelSize: ConstantModel.FONT_SIZE_18
                     color: HomeThemeHelper.normalTextColor
                 }
@@ -1515,7 +1520,7 @@ Item {
                     anchors.fill: parent
                     onClicked: {
                         QML_Handler.qmlSendEvtKey(HMIEVENTS.EVT_HOME_SOUND_BEEP_PLAY)
-                        root.setJoinPreset("192.168.2.228", "192.168.2.1")
+                        root.setJoinPreset("192.168.50.228", "192.168.50.1")
                     }
                 }
             }
