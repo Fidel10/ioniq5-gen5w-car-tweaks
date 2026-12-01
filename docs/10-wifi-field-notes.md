@@ -50,33 +50,26 @@ process keeps the old inode) and `systemctl restart wifi-daemon`.
   and SSH stayed down. Recover with the card's **Desligar AP** or a head
   unit reboot; the config is `mode=client` on disk.
 
-## 10. 5 GHz confirmation plan (needs a 149-capable phone)
+## 10. Confirmed on 2026-12-01: the 5 GHz AP also works
 
-Not yet confirmed on this car **after** the `killall` fix. The previous
-5745 MHz attempt failed before that fix, with the client supplicant still
-holding the driver (`Could not configure driver mode`). The AP firmware
-only beacons **149,153,157,161,165**; a phone whose 5 GHz list stops at
-108 cannot see it.
-
-To confirm:
-
-1. Use a phone that lists **149 or 165** in its 5 GHz scan.
-2. Set `carplay_band=5` and `carplay_channel=149` in
-   `/rw_data/wifi/config.conf`.
-3. Start the AP (or `ap-test-5g.sh`): expect `AP-ENABLED`, `iw dev wlan0
-   info` = `type AP` and `channel 149` (5745 MHz), AP address
-   `10.10.0.1`.
-4. Connect the phone to `IONIQ5-CarPlay` / the configured psk; it should
-   get `10.10.0.x`. No NAT/internet by design.
-
-If it still fails, read `ap.log` for the exact stage:
-`Could not configure driver mode` (supplicant owner), `Bad Channel`
-(firmware table), or `Failed to start AP functionality` (channel/config).
-
-The Omada EAP653 (EU) cannot host this test: its 5 GHz
-`radioSetting5g.channelRange` is **5180–5700** (ch36–140) and has **no
-5745/149**. Only the car's vendor firmware beacons 149–165; use the car
-AP (or an AP with UNII-3) to test a phone.
+- SSID `IONIQ5-CarPlay` on **5745 MHz (channel 149)**, phone link
+  **780 Mbps**, signal **−32 dB**, phone IPv4 **10.10.0.22** (AP
+  `10.10.0.1`).
+- The phone does list 149–165; the earlier "last channel 108" was the
+  list of **visible APs** (the Omada only reaches 140), not the phone's
+  supported channels.
+- Full working recipe: AP-capable daemon, `killall` + `/proc` (no
+  `pkill`), `ip link down` → `wl country PT` → `wl chanspec 149/20` →
+  `iw dev wlan0 set type __ap` → `ip link up` → IP `10.10.0.1/24` →
+  `wpa_supplicant -Dnl80211 ... -O`, full vendor config.
+- The test AP stayed up after the hold: the **client transition** did
+  not complete. Stop with the card's **Desligar AP** or a reboot.
+- Follow-up fix: before the client stack starts, put the interface back
+  to station type (`ip link down; iw dev wlan0 set type managed; ip link
+  up`). The bRANC9 branch carries the same fix ("reset the interface to
+  station type before the client stack starts").
+- The Omada EAP653 (EU) has no 149: its 5 GHz `channel_range` is
+  5180–5700. Only the car AP (or another UNII-3 AP) can test 149.
 
 ## 1. The client supplicant must be dead before the AP starts
 
