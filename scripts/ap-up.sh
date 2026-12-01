@@ -28,8 +28,18 @@ connmanctl disable wifi >/dev/null 2>&1
 systemctl stop supplicantmanager.path supplicantmanager.service >/dev/null 2>&1
 [ -f "$DIR/wpa_supplicant.pid" ] && kill "$(cat "$DIR/wpa_supplicant.pid")" 2>/dev/null
 [ -f "$DIR/ap-wpa.pid" ] && kill "$(cat "$DIR/ap-wpa.pid")" 2>/dev/null
-"$BB" pkill -f 'wpa_supplicant.*wlan0' >/dev/null 2>&1
-sleep 2
+# busybox here has killall but NOT pkill; kill every supplicant and
+# sweep /proc so the client instance cannot keep the driver mode.
+killall wpa_supplicant >/dev/null 2>&1
+"$BB" killall wpa_supplicant >/dev/null 2>&1
+sleep 1
+for p in /proc/[0-9]*; do
+    [ -r "$p/cmdline" ] || continue
+    if tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -q 'wpa_supplicant'; then
+        kill -9 "${p#/proc/}" 2>/dev/null
+    fi
+done
+sleep 1
 ip link set wlan0 down >/dev/null 2>&1
 
 # 5 GHz: the vendor chanspec must be primed while the interface is DOWN.

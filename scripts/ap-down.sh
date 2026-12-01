@@ -9,8 +9,15 @@ echo "=== ap-down $(date)" >>"$LOG"
 
 [ -f "$DIR/ap-udhcpd.pid" ] && kill "$(cat "$DIR/ap-udhcpd.pid")" 2>/dev/null
 [ -f "$DIR/ap-wpa.pid" ] && kill "$(cat "$DIR/ap-wpa.pid")" 2>/dev/null
-"$BB" pkill -f 'udhcpd .*ap-udhcpd.conf' >/dev/null 2>&1
-"$BB" pkill -f 'wpa_supplicant.*ap-wpa.conf' >/dev/null 2>&1
+# no pkill in this busybox; killall + /proc sweep
+killall udhcpd wpa_supplicant >/dev/null 2>&1
+"$BB" killall udhcpd wpa_supplicant >/dev/null 2>&1
+for p in /proc/[0-9]*; do
+    [ -r "$p/cmdline" ] || continue
+    if tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -Eq 'wpa_supplicant|udhcpd'; then
+        kill -9 "${p#/proc/}" 2>/dev/null
+    fi
+done
 sleep 1
 ip addr flush dev wlan0 >/dev/null 2>&1
 ip link set wlan0 down >/dev/null 2>&1

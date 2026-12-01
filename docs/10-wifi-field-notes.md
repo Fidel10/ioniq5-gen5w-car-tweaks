@@ -1,0 +1,160 @@
+# Wi-Fi field notes — the traps that cost us a day
+
+Status: **car-observed** on a 2021 IONIQ 5 Gen5W (EU `260128`,
+kernel `4.1.27-abl`, BCM4359 FullMAC). These are the mistakes that made
+the AP fail repeatedly, and the order that works. Read this before
+touching the AP.
+
+## 1. The client supplicant must be dead before the AP starts
+
+Symptom in `wpa_supplicant.log`:
+
+```
+nl80211: Could not configure driver mode
+wlan0: Failed to initialize driver interface
+Failed to add interface wlan0
+```
+
+Cause: the **client** `wpa_supplicant` is still alive and owns `wlan0`.
+The AP supplicant cannot switch the driver mode.
+
+Pitfall: **the Debian busybox-static we ship has no `pkill`**
+(`/rw_data/wifi/bin/busybox pkill` → `pkill: applet not found`). A kill
+line based on it silently does nothing. The vendor busybox also lacks it.
+Use `killall` plus a `/proc` sweep:
+
+```sh
+killall wpa_supplicant 2>/dev/null
+for p in /proc/[0-9]*; do
+    [ -r "$p/cmdline" ] || continue
+    tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -q wpa_supplicant &&
+        kill -9 "${p#/proc/}" 2>/dev/null
+done
+sleep 1
+pidof wpa_supplicant   # must be empty
+```
+
+Do not trust a pid file alone: the daemon/OEM can restart the station
+instance between the kill and the AP launch.
+
+## 2. 5 GHz: the firmware has no ch36–48 for AP
+
+The FullMAC AP channel table is **1–13 + 149,153,157,161,165**.
+`wl chanspec 36/20` → `Bad Channel`; `iw`/wpa_supplicant then fail with
+`Failed to start AP functionality`. There is no ch36–48 for beaconing,
+even though the car can **associate as a client** to an AP beacons there
+(the client only follows the AP, it does not need IR).
+
+The sequence that beacons on ch149:
+
+```sh
+killall wpa_supplicant
+ip link set wlan0 down
+wl -i wlan0 country PT                 # vendor country is a real lever
+wl -i wlan0 chanspec 149/20            # while DOWN
+iw dev wlan0 set type __ap             # while DOWN; "wl ap 1" does nothing
+ip link set wlan0 up
+ip addr add 10.10.0.1/24 dev wlan0     # address BEFORE the supplicant
+wpa_supplicant -Dnl80211 -iwlan0 -c ap.conf -O/var/run/wpa_supplicant_ap
+```
+
+- `wl ap 1` is a **no-op** (the type stays managed). Do not use it.
+- The address goes on **before** the supplicant; doing it afterwards was
+  one of the failures.
+- The regdomain (`iw reg get` = `country 00`) is **not** the blocker for
+  a primed ch149 AP; the vendor chanspec makes the firmware beacon. The
+  CRDA stand-in (`regd`) is rejected with `SET_REG EINVAL` on 4.1 and is
+  not required for this.
+
+## 3. Use the full vendor AP config, not a minimal one
+
+A minimal `network={ ssid, psk, mode=2, frequency }` is not enough for
+the vendor supplicant. Mirror the vendor block:
+
+```ini
+ctrl_interface=/var/run/wpa_supplicant_ap
+ctrl_interface_group=0
+update_config=0
+ap_scan=2
+beacon_int=100
+max_num_sta=2
+app_info=0
+carplay_name="<NAME>"
+carplay_id="..."          # omit the line entirely if empty
+manufacturer="Hyundai"
+model_name="<MODEL>"
+model_number="260128"
+device_name="<NAME>"
+network={
+    ssid="<SSID>"
+    mode=2
+    frequency=2437        # or 5745 for ch149
+    key_mgmt=WPA-PSK
+    proto=RSN
+    pairwise=CCMP
+    group=CCMP
+    psk="<PSK>"
+    auth_alg=OPEN
+    ignore_broadcast_ssid=0
+}
+```
+
+- An **empty `carplay_id=` is a parser error** that kills the whole
+  config; omit the key.
+- Launch with `-O` (override the control interface for every interface);
+  without it a recreated `wlan0` loses the socket.
+- `-P` is not written on the foreground path; use `$!` if a pid file is
+  needed.
+- 5 GHz uses `-Dnl80211`; 2.4 GHz can use `-Dnl80211,wext`.
+- The `ap_scan=2` warning is expected; it is not the failure.
+- Do **not** use ConnMan tethering: this vendor build answers
+  `Method "SetProperty" ... doesn't exist` once its wifi technology is
+  disabled.
+
+## 4. Readiness: prove the AP, do not trust a summary
+
+Accept either `AP-ENABLED` **or** `iw dev wlan0 info` showing
+`type AP` **and** the SSID. `ap_active` from a status JSON is not proof;
+the UI can say "Ligado" while the interface is `managed`.
+
+## 5. Phones and channels
+
+The head unit's AP is 149–165 only. Phones whose 5 GHz scan list stops at
+**108** (common in some EU/market configurations) will never see it.
+Check the phone first. If it lacks 149, the only usable AP is
+**2.4 GHz channel 6**. Do not spend another day on 5 GHz for that phone.
+
+## 6. Testing without stranding the car
+
+- `systemctl restart wifi-daemon` kills the service cgroup, including
+  dropbear/SSH. Never do it in the foreground of a store script that
+  needs to report back.
+- Schedule the whole test in a transient unit, outside that cgroup:
+
+  ```sh
+  systemd-run --unit=ap-test --on-active=2 /bin/sh /tmp/ap-test-run.sh
+  ```
+
+  The run script should restart the daemon, start the AP, log
+  `iw`/`ip`/`ap.log`, hold ~4 min, then `POST /mode?value=client` and
+  restart the daemon.
+- Keep `recover` (v3) and `reboot-headunit` on the PEN. A real
+  `systemctl reboot`/`reboot -f` is needed when the daemon is wedged in
+  an apply; a power cycle of the car does not always reboot the head
+  unit.
+
+## 7. Client addressing
+
+The car has **no DHCP client**. The static address must match the SSID's
+VLAN. A leftover AP address such as `10.10.0.1` makes "has an IP" true
+and the daemon skips the configured address; flush any address that is
+not `static_ip` before applying the profile.
+
+## 8. One-line preflight
+
+```sh
+pidof wpa_supplicant || echo "no station owner (good)"
+iw dev wlan0 info | grep -E 'ssid|type'
+ip -4 addr show wlan0 | grep inet
+grep -E '^carplay_(band|channel|ssid|psk|hidden|id)=' /rw_data/wifi/config.conf
+```

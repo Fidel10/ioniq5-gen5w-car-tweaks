@@ -72,6 +72,7 @@ charging, heater/V2L and the status footer.*
   - [Install, backup and rollback notes](docs/07-install.md)
   - [Prior art: reviews of related Gen5W AA and VM research](docs/08-prior-art.md)
   - [Slow UI: measure processes, memory and QML caches](docs/09-performance.md)
+  - [Wi-Fi field notes: the traps that cost us a day](docs/10-wifi-field-notes.md)
 - **Reference code** (first-party files, sanitised):
   - `reference/qml/` — `WifiPage.qml`, `BatteryPage.qml`, `ClimateTile.qml`,
     `TweaksPage.qml`
