@@ -1276,13 +1276,14 @@ static bool ensure_wifi_ready(bool evict_oem)
             return false;
         }
     }
-    sh("connmanctl enable wifi 2>/dev/null");
-    for (int i = 0; i < 20; i++) {
-        if (wifi_powered()) return true;
-        usleep(250000);
-    }
-    log_msg("wifi technology not powered after enable");
-    return wpa_ping();
+    /* ConnMan Wi-Fi stays disabled by policy: this daemon owns wlan0.
+     * Enabling it lets ConnMan auto-join the saved Batatinha profile and
+     * steal the interface (the 192.168.0.228 mystery). */
+    sh("connmanctl disable wifi 2>/dev/null");
+    if (wpa_ping()) return true;
+    if (pid_by_comm("wpa_supplicant") > 0) return true;
+    set_msg("wlan0 not ready (no supplicant)");
+    return false;
 }
 
 static bool wpa_state_completed(void)
@@ -2790,7 +2791,17 @@ static bool apply_mode_work(bool pair)
         bt_pair_start();
     client_disconnect();
     if (!ap_start()) {
-        set_msg("AP failed to start (SSID=%s)", g_cfg.cp_ssid);
+        /* Never leave the unit unreachable: a failed AP start reverts to
+         * the client profile (the previous behaviour bricked the link
+         * until a screen-side recover). */
+        log_msg("AP failed; reverting to client mode");
+        g_cfg.mode = MODE_CLIENT;
+        bool back = ensure_wifi_ready(false) && client_connect();
+        if (g_cfg.ssh_enabled) ssh_start();
+        if (back)
+            set_msg("AP failed (SSID=%s); back to client %s", g_cfg.cp_ssid, g_cfg.ssid);
+        else
+            set_msg("AP failed and client fallback failed");
         config_save();
         return false;
     }
@@ -2947,11 +2958,13 @@ static void watchdog(void)
 
     if (!g_cfg.wlan_on || g_cfg.mode == MODE_OFF) return;
 
+    /* Keep ConnMan and the OEM supervisor out of the radio in every mode,
+     * not only client: in AP mode ConnMan otherwise re-joins Batatinha and
+     * tears the AP down. */
+    static unsigned tick;
+    if (tick++ % 6 == 0)
+        sh("connmanctl disable wifi >/dev/null 2>&1");
     if (g_cfg.mode == MODE_CLIENT) {
-        /* Keep ConnMan and the OEM supervisor out of the radio. */
-        static unsigned tick;
-        if (tick++ % 6 == 0)
-            sh("connmanctl disable wifi >/dev/null 2>&1");
         /* Something (the OEM radio service) re-enables power save after
          * boot; enforce it off — otherwise every packet waits 0.5-2.5 s. */
         sh("iw dev wlan0 set power_save off 2>/dev/null");
@@ -2959,7 +2972,7 @@ static void watchdog(void)
             log_msg("watchdog: OEM supplicantmanager respawned; evicting");
             stop_oem_wifi();
         }
-        if (g_apply_pid == 0 && !wpa_ping() &&
+        if (g_apply_pid == 0 && !ap_is_up() && !wpa_ping() &&
             pid_by_comm("wpa_supplicant") <= 0) {
             log_msg("watchdog: our supplicant is gone; restarting");
             stop_oem_wifi();
@@ -3171,7 +3184,7 @@ static void scan_networks(char *out, size_t n)
         write_status();
         return;
     }
-    sh("connmanctl enable wifi 2>/dev/null");
+    /* Do not wake ConnMan here: the scan uses our own supplicant. */
     iface_up();
 
     char buf[32768];

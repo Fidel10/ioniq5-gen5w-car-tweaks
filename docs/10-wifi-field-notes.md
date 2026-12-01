@@ -238,3 +238,40 @@ iw dev wlan0 info | grep -E 'ssid|type'
 ip -4 addr show wlan0 | grep inet
 grep -E '^carplay_(band|channel|ssid|psk|hidden|id)=' /rw_data/wifi/config.conf
 ```
+
+## 9. ConnMan Wi-Fi must stay off (the 192.168.0.228 mystery)
+
+Symptom: out of nowhere the car comes back as `192.168.0.228` (the saved
+**Batatinha** LAN profile), SSH to `192.168.50.228` dies, and the AP card
+falls over. Cause: `ensure_wifi_ready()` called `connmanctl enable wifi`
+on every apply. ConnMan then re-enabled its Wi-Fi technology and
+auto-joined the saved Batatinha service, stealing `wlan0` from our
+supplicant/AP.
+
+Fix (daemon 2026-12-01, `reference/daemon/wifi_daemon.c`):
+- never call `connmanctl enable wifi`; call `connmanctl disable wifi` on
+  every watchdog tick (both client and AP modes) and during scan;
+- `ensure_wifi_ready()` succeeds when our supplicant is alive instead of
+  waiting for the ConnMan technology to report `Powered=True`;
+- the client watchdog ignores "supplicant gone" while the interface is
+  in AP mode;
+- a failed `ap_start()` reverts to the client profile instead of leaving
+  the unit with no network;
+- `ap-up.sh` waits 15 s (was 4 s) for `AP-ENABLED`.
+
+Also confirmed on the unit: `supplicantmanager.service/.path` are
+**masked** persistently and `/var/lib/connman/settings` has
+`[WiFi] Enable=false`. With ConnMan Wi-Fi disabled,
+`connmanctl technologies` shows no `technology/wifi` object, which is
+normal for our single-owner setup.
+
+## 10. Prior art on this exact head unit
+
+`/root/uploads/ioniq5-mods-share.zip` (wireless CarPlay project,
+Gen5W_L 260128) does the same thing safely:
+- `systemctl mask --runtime supplicantmanager.service supplicantmanager.path`
+  + evict the station supplicant + an AP keeper loop;
+- vbtd is patched by **bind-mounting a patched copy** (SDP/RFCOMM via
+  `ListenSPP`), not by `ld.so.preload`, which is why it keeps the BT
+  pairings.
+Use that pattern if the AA bootstrap is revisited.

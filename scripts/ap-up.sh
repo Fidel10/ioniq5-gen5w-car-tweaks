@@ -105,7 +105,7 @@ START=$(wc -l <"$LOG" 2>/dev/null || echo 0)
 nohup /usr/sbin/wpa_supplicant -Dnl80211 -iwlan0 -c"$DIR/ap-wpa.conf" \
     -O"$APCTRL" >>"$LOG" 2>&1 &
 echo $! >"$DIR/ap-wpa.pid"
-sleep 4
+sleep 15
 if ! tail -n +$((START + 1)) "$LOG" 2>/dev/null | grep -q 'AP-ENABLED'; then
     echo "ap-up: no AP-ENABLED in the supplicant log" >>"$LOG"
     tail -n 30 "$LOG" >&2
