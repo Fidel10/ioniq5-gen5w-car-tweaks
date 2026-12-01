@@ -39,6 +39,40 @@ ConnMan, the test is meaningless: the binary is old.
 `wifi_daemon.new`, then `mv -f wifi_daemon.new wifi_daemon` (the running
 process keeps the old inode) and `systemctl restart wifi-daemon`.
 
+## 9. Confirmed on 2026-12-01: the 2.4 GHz AP beacons
+
+- SSID `IONIQ5-CarPlay` was visible from ~10 m (kitchen) on **2.4 GHz
+  channel 6 / 2437 MHz**.
+- Working combination: daemon build `ed8d5fb3…` (AP-capable, not the old
+  ConnMan tether), `ap-up.sh` with `killall` + `/proc` (no `pkill`),
+  `iw dev wlan0 set type __ap` while down, full vendor AP config and `-O`.
+- The 1-minute test AP **stayed up**: the client revert did not complete
+  and SSH stayed down. Recover with the card's **Desligar AP** or a head
+  unit reboot; the config is `mode=client` on disk.
+
+## 10. 5 GHz confirmation plan (needs a 149-capable phone)
+
+Not yet confirmed on this car **after** the `killall` fix. The previous
+5745 MHz attempt failed before that fix, with the client supplicant still
+holding the driver (`Could not configure driver mode`). The AP firmware
+only beacons **149,153,157,161,165**; a phone whose 5 GHz list stops at
+108 cannot see it.
+
+To confirm:
+
+1. Use a phone that lists **149 or 165** in its 5 GHz scan.
+2. Set `carplay_band=5` and `carplay_channel=149` in
+   `/rw_data/wifi/config.conf`.
+3. Start the AP (or `ap-test-5g.sh`): expect `AP-ENABLED`, `iw dev wlan0
+   info` = `type AP` and `channel 149` (5745 MHz), AP address
+   `10.10.0.1`.
+4. Connect the phone to `IONIQ5-CarPlay` / the configured psk; it should
+   get `10.10.0.x`. No NAT/internet by design.
+
+If it still fails, read `ap.log` for the exact stage:
+`Could not configure driver mode` (supplicant owner), `Bad Channel`
+(firmware table), or `Failed to start AP functionality` (channel/config).
+
 ## 1. The client supplicant must be dead before the AP starts
 
 Symptom in `wpa_supplicant.log`:
