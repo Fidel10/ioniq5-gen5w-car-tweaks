@@ -34,6 +34,11 @@ Stop and reset every `*-revert`/`recover` transient unit; a rollback can
 put the old binary back without anyone noticing. If the log says
 ConnMan, the test is meaningless: the binary is old.
 
+**Do not `cat > wifi_daemon` while it is running**: Linux returns
+`Text file busy` (ETXTBSY) and the md5 stays old. Write to
+`wifi_daemon.new`, then `mv -f wifi_daemon.new wifi_daemon` (the running
+process keeps the old inode) and `systemctl restart wifi-daemon`.
+
 ## 1. The client supplicant must be dead before the AP starts
 
 Symptom in `wpa_supplicant.log`:
