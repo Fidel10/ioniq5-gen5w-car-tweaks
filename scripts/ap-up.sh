@@ -33,41 +33,68 @@ sleep 2
 ip link set wlan0 down >/dev/null 2>&1
 
 # 5 GHz: the vendor chanspec must be primed while the interface is DOWN.
-# wl ap 1 + chanspec 149/20 is what makes this firmware beacon; cfg80211
-# may still report country 00 and that is not the blocker.
+# "wl ap 1" does NOTHING on this firmware (the type stays managed); the
+# AP role is taken with "iw dev wlan0 set type __ap" while still down.
 if [ "$HW" = "a" ]; then
     /usr/sbin/wl -i wlan0 country PT >>"$LOG" 2>&1
-    /usr/sbin/wl -i wlan0 ap 1 >>"$LOG" 2>&1
     /usr/sbin/wl -i wlan0 chanspec "${CH}/20" >>"$LOG" 2>&1
     /usr/sbin/wl -i wlan0 chanspec >>"$LOG" 2>&1
 fi
 
+# The AP role must be taken while the interface is DOWN (the only call
+# that works here), and the interface brought up afterwards.
+iw dev wlan0 set type __ap >>"$LOG" 2>&1
 ip link set wlan0 up >/dev/null 2>&1
+if ! iw dev wlan0 info 2>/dev/null | grep -q 'type AP'; then
+    iw dev wlan0 set type __ap >>"$LOG" 2>&1
+fi
+
 # The address is assigned BEFORE the supplicant starts: this is the
 # sequence that actually beacons on this unit.
 ip addr flush dev wlan0 >/dev/null 2>&1
 ip addr add $IP/24 dev wlan0 >/dev/null 2>&1
 
+APCTRL=/var/run/wpa_supplicant_ap
+HIDDEN=$(get carplay_hidden); [ -n "$HIDDEN" ] || HIDDEN=0
+MAXSTA=$(get carplay_max_sta); [ -n "$MAXSTA" ] || MAXSTA=2
+NAME=$(get carplay_name); [ -n "$NAME" ] || NAME="$SSID"
+MANUF=$(get carplay_manufacturer); [ -n "$MANUF" ] || MANUF="Hyundai"
+MODEL=$(get carplay_model); [ -n "$MODEL" ] || MODEL="Ioniq 5"
+ID=$(get carplay_id)
+if [ -n "$ID" ]; then IDLINE="carplay_id=\"$ID\""; else IDLINE=""; fi
 cat >"$DIR/ap-wpa.conf" <<EOF
-ctrl_interface=/var/run/wpa_supplicant_ap
+ctrl_interface=$APCTRL
+ctrl_interface_group=0
+update_config=0
 ap_scan=2
-country=PT
+beacon_int=100
+max_num_sta=$MAXSTA
+app_info=0
+carplay_name="$NAME"
+$IDLINE
+manufacturer="$MANUF"
+model_name="$MODEL"
+model_number="260128"
+device_name="$NAME"
 network={
     ssid="$SSID"
-    psk="$PSK"
-    proto=RSN
-    key_mgmt=WPA-PSK
-    pairwise=CCMP
-    group=CCMP
     mode=2
     frequency=$FREQ
+    key_mgmt=WPA-PSK
+    proto=RSN
+    pairwise=CCMP
+    group=CCMP
+    psk="$PSK"
+    auth_alg=OPEN
+    ignore_broadcast_ssid=$HIDDEN
 }
 EOF
 
-mkdir -p /var/run/wpa_supplicant_ap
+mkdir -p "$APCTRL"
 START=$(wc -l <"$LOG" 2>/dev/null || echo 0)
 nohup /usr/sbin/wpa_supplicant -Dnl80211 -iwlan0 -c"$DIR/ap-wpa.conf" \
-    -P"$DIR/ap-wpa.pid" >>"$LOG" 2>&1 &
+    -O"$APCTRL" >>"$LOG" 2>&1 &
+echo $! >"$DIR/ap-wpa.pid"
 sleep 4
 if ! tail -n +$((START + 1)) "$LOG" 2>/dev/null | grep -q 'AP-ENABLED'; then
     echo "ap-up: no AP-ENABLED in the supplicant log" >>"$LOG"
