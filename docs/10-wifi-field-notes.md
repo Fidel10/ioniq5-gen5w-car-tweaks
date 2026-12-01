@@ -73,6 +73,11 @@ If it still fails, read `ap.log` for the exact stage:
 `Could not configure driver mode` (supplicant owner), `Bad Channel`
 (firmware table), or `Failed to start AP functionality` (channel/config).
 
+The Omada EAP653 (EU) cannot host this test: its 5 GHz
+`radioSetting5g.channelRange` is **5180–5700** (ch36–140) and has **no
+5745/149**. Only the car's vendor firmware beacons 149–165; use the car
+AP (or an AP with UNII-3) to test a phone.
+
 ## 1. The client supplicant must be dead before the AP starts
 
 Symptom in `wpa_supplicant.log`:
