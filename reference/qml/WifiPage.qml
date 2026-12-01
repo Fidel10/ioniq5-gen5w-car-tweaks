@@ -776,16 +776,15 @@ Item {
 
                 QText {
                     x: 28
-                    y: 12
+                    y: 7
                     text: root.apActive
-                          ? "AP " + (root.ap5g ? "5 GHz" : "2.4 GHz")
-                            + " · " + (root.apSsid !== "" ? root.apSsid
-                                                          : root.carplaySsid)
-                          : (root.mode === "client" && root.ip !== ""
-                             ? "Ligado a " + (root.clientSsid !== "" ? root.clientSsid : root.ssid)
-                               + (root.clientFreq !== "" ? "   \u00b7   " + root.clientFreq : "")
+                          ? "AP " + (root.ap5g ? "5 GHz" : "2.4 GHz") + "  \u00b7  "
+                            + (root.apSsid !== "" ? root.apSsid : root.carplaySsid)
+                          : (root.mode === "client"
+                             ? "Cliente  \u00b7  " + (root.clientSsid !== "" ? root.clientSsid : root.ssid)
                              : (root.wlanOn ? "A ligar\u2026" : "WiFi desligado"))
                     font.pixelSize: ConstantModel.FONT_SIZE_21
+                    textBold: true
                     elide: Text.ElideRight
                     width: 600
                     color: (root.apActive || (root.mode === "client" && root.ip !== ""))
@@ -793,15 +792,73 @@ Item {
                 }
                 QText {
                     x: 28
-                    y: 52
+                    y: 35
                     width: 600
-                    text: root.daemonMessage !== "" ? root.daemonMessage
-                          : (root.serviceOk ? "Servico ligado" : "Servico indisponivel")
+                    text: root.applying
+                          ? root.daemonMessage
+                          : (root.apActive
+                             ? "IP 10.10.0.1  \u00b7  " + root.apClients + " cliente(s)"
+                             : (root.mode === "client" && root.ip !== ""
+                                ? "IP " + root.ip
+                                  + (root.clientFreq !== "" ? "  \u00b7  " + root.clientFreq : "")
+                                  + "  \u00b7  sinal " + root.wlanSignal + " dBm"
+                                : (root.daemonMessage !== "" ? root.daemonMessage : "Sem liga\u00e7\u00e3o")))
                     font.pixelSize: ConstantModel.FONT_SIZE_18
                     elide: Text.ElideRight
                     color: root.applying ? "#FFB300" : "#9A9A9A"
                 }
-
+                // redes default: tocar abre o join j\u00e1 com SSID + IP/gw
+                Rectangle {
+                    x: 28; y: 64; width: 232; height: 30; radius: 8
+                    color: "#2A2A2E"; border.color: "#3A3A3A"; border.width: 1
+                    QText {
+                        x: 12; y: 5; width: 208
+                        text: "IOT  \u00b7  192.168.50.228"
+                        font.pixelSize: 15
+                        color: "#E6E6E6"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            root.openJoin("IOT", "WPA2")
+                            root.setJoinPreset("192.168.50.228", "192.168.50.1")
+                        }
+                    }
+                }
+                Rectangle {
+                    x: 270; y: 64; width: 232; height: 30; radius: 8
+                    color: "#2A2A2E"; border.color: "#3A3A3A"; border.width: 1
+                    QText {
+                        x: 12; y: 5; width: 208
+                        text: "Batatinha  \u00b7  192.168.0.228"
+                        font.pixelSize: 15
+                        color: "#E6E6E6"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            root.openJoin("Batatinha", "WPA2")
+                            root.setJoinPreset("192.168.0.228", "192.168.0.1")
+                        }
+                    }
+                }
+                Rectangle {
+                    x: 512; y: 64; width: 232; height: 30; radius: 8
+                    color: "#2A2A2E"; border.color: "#3A3A3A"; border.width: 1
+                    QText {
+                        x: 12; y: 5; width: 208
+                        text: "IONIQ5-5G  \u00b7  192.168.50.228"
+                        font.pixelSize: 15
+                        color: "#E6E6E6"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            root.openJoin("IONIQ5-5G", "WPA2")
+                            root.setJoinPreset("192.168.50.228", "192.168.50.1")
+                        }
+                    }
+                }
                 WifiButton {
                     x: 780
                     y: 26
