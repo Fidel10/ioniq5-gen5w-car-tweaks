@@ -124,5 +124,22 @@ EOF
 [ -f "$DIR/ap-udhcpd.pid" ] && kill "$(cat "$DIR/ap-udhcpd.pid")" 2>/dev/null
 "$BB" udhcpd -f "$DIR/ap-udhcpd.conf" >>"$LOG" 2>&1 &
 echo $! >"$DIR/ap-udhcpd.pid"
+
+# AA bootstrap endpoint: only while the AP is up.  The LD_PRELOAD adapter in
+# vbtd reads ssid/key/bssid/address/port and answers the phone's WPP
+# WifiInfoResponse.  Port 5288 is the AA AP default (packages/aa/src/aa_ap.h).
+BSSID=$(cat /sys/class/net/wlan0/address 2>/dev/null | tr 'a-f' 'A-F')
+if [ -n "$SSID" ] && [ -n "$PSK" ] && [ -n "$BSSID" ]; then
+    cat >"$DIR/aa_endpoint.conf" <<EOF
+ssid=$SSID
+key=$PSK
+bssid=$BSSID
+address=$IP
+port=5288
+EOF
+    chmod 600 "$DIR/aa_endpoint.conf" 2>/dev/null
+    echo "ap-up: aa endpoint written for $SSID bssid=$BSSID" >>"$LOG"
+fi
+
 echo "ap-up: running $SSID at $FREQ MHz, $IP" >>"$LOG"
 exit 0

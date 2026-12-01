@@ -69,6 +69,22 @@ process keeps the old inode) and `systemctl restart wifi-daemon`.
 - The Omada EAP653 (EU) has no 149: its 5 GHz `channel_range` is
   5180–5700. Only the car AP (or another UNII-3 AP) can test 149.
 
+## 0b. AA bootstrap endpoint
+
+`ap-up.sh` writes `/rw_data/wifi/aa_endpoint.conf` **only while the AP is
+up**, with the exact format the LD_PRELOAD adapter reads:
+
+```
+ssid=<AP_SSID>
+key=<AP_PSK>
+bssid=<wlan0 MAC, upper-case>
+address=10.10.0.1
+port=5288
+```
+
+`ap-down.sh` unlinks it. The file holds the key, so it must not outlive the
+AP (0600). Port 5288 is `AA_AP_PORT_DEFAULT` from `packages/aa/src/aa_ap.h`.
+
 ## 1. The client supplicant must be dead before the AP starts
 
 Symptom in `wpa_supplicant.log`:

@@ -6,6 +6,8 @@ DIR=/rw_data/wifi
 LOG=$DIR/ap.log
 BB=$DIR/bin/busybox
 echo "=== ap-down $(date)" >>"$LOG"
+# No AP, no bootstrap endpoint: the key must not outlive the AP.
+rm -f /rw_data/wifi/aa_endpoint.conf 2>/dev/null
 
 [ -f "$DIR/ap-udhcpd.pid" ] && kill "$(cat "$DIR/ap-udhcpd.pid")" 2>/dev/null
 [ -f "$DIR/ap-wpa.pid" ] && kill "$(cat "$DIR/ap-wpa.pid")" 2>/dev/null
