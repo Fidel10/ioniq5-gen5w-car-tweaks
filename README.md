@@ -107,13 +107,13 @@ package layout; it is not a standalone build.
 | WiFi fast reconnect + BSSID pin | **Car-validated** | retry 15 s, boot grace 20 s, `scan_ssid=1`, pin to the stronger AP |
 | Scan with BSSID/freq + IP presets | **Car-validated** | `/scan` tested; join-with-IP exercised end-to-end on a second (5 GHz) SSID |
 | 5 GHz client (dedicated SSID, same VLAN) | **Car-validated** | 5200 MHz, same static IP, 117–195 Mbit/s vs 65–72 on 2.4 GHz |
-| 5 GHz AP mode | **Car-validated (2.4 + 5 GHz ch149)** | 2.4 GHz ch6 and 5 GHz ch149 (5745 MHz); phone 780 Mbps / `10.10.0.22`; AP stop resets the interface to station (ap-down) |
+| 5 GHz AP mode | **Car-validated (2.4 + 5 GHz ch149)** | 2.4 GHz ch6 and 5 GHz ch149 (5745 MHz); phone 780 Mbps / `10.10.0.22`; AP stop resets the interface to station (ap-down). Re-validated 2026-12-01 end-to-end after the ConnMan-off daemon fix: `AP-ENABLED`, endpoint written, phone joined, **Desligar AP** clean and client back on IOT/50.228 |
 | Battery page + gauge + instant power | **Car-validated** | negative regen, peak/regen, capacity, charge/V2L, conditioning/winter |
 | Battery daemon + charge-door hook | **Car-validated** | `/chargedoor` tests, hook fired, HA webhooks triggered |
 | Charge Port → HA → plug | **Car-validated** | webhook + automation + physical plug confirmed |
 | Climate tile (INT/EXT) | **Car-validated (visual)** | driver set temp + exterior; no measured cabin sensor |
 | Sensor catalogue | **Car-observed / derived** | names/IDs from the owner's firmware; not every bit layout validated |
-| Android Auto | **Offline-validated (stack); wired/wireless WIP** | seven hashes match the referenced build; no phone session yet; see docs/06 |
+| Android Auto | **Offline-validated (stack); wired/wireless WIP — paused 2026-12-01** | seven hashes match the referenced build; no phone session yet; see docs/06. The `ld.so.preload` shim was removed because repeated `vbtd` restarts dropped the family's BT pairings; pairings are backed up (`vbt-20261201-204121.tar.gz`). Next: the bind-mounted patched-`vbtd` approach from the prior-art project, plus the AA RFCOMM/WPP handler. |
 
 ---
 

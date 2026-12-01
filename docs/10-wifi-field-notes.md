@@ -275,3 +275,12 @@ Gen5W_L 260128) does the same thing safely:
   `ListenSPP`), not by `ld.so.preload`, which is why it keeps the BT
   pairings.
 Use that pattern if the AA bootstrap is revisited.
+
+**Car-validated 2026-12-01:** with ConnMan Wi-Fi off and
+`supplicantmanager` masked, `Ligar AP` produced `AP-ENABLED` at
+5745 MHz, wrote the AA endpoint, the phone joined, and `Desligar AP`
+reset `wlan0` to station; the client came back to IOT/`192.168.50.228`
+with no manual recover. The AP card's `Ligar AP`/`Desligar AP` pair is
+now the reliable path (the client-card `Ligar` still applies the stored
+profile blindly — TODO: make it open the explicit join dialog and fix
+the old 192.168.2.x/1.x presets to 192.168.50.x).
