@@ -30,7 +30,7 @@ echo "=== iw link ==="; iw dev wlan0 link
 echo "=== ip ==="; ip -4 addr show wlan0 | grep inet
 echo "=== ap log ==="; tail -35 /rw_data/wifi/ap.log
 # keep the AP up for the phone test
-sleep 240
+sleep 60
 # back to client
 exec 3<>/dev/tcp/127.0.0.1/8090
 printf 'POST /mode?value=client HTTP/1.0\r\n\r\n' >&3
