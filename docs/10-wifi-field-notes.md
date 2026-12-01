@@ -5,6 +5,35 @@ kernel `4.1.27-abl`, BCM4359 FullMAC). These are the mistakes that made
 the AP fail repeatedly, and the order that works. Read this before
 touching the AP.
 
+## 0. Verify the daemon build before any AP test
+
+The old binary uses the **ConnMan tether** and ignores `ap-up.sh`. Its log
+is unmistakable:
+
+```
+CarPlay AP failed: Error setting wifi SSID:
+Method "SetProperty" ... net.connman.Technology doesn't exist
+technologies after tether failure: /net/connman/technology/cellular
+app_info=1
+```
+
+The AP-capable build logs instead:
+
+```
+AP: starting wpa_supplicant AP mode (... MHz, no ConnMan)
+```
+
+Check before touching anything:
+
+```sh
+md5sum /rw_data/wifi/wifi_daemon        # must be the AP-capable build
+systemctl list-timers --all --no-pager | grep -E 'revert|recover'
+```
+
+Stop and reset every `*-revert`/`recover` transient unit; a rollback can
+put the old binary back without anyone noticing. If the log says
+ConnMan, the test is meaningless: the binary is old.
+
 ## 1. The client supplicant must be dead before the AP starts
 
 Symptom in `wpa_supplicant.log`:
