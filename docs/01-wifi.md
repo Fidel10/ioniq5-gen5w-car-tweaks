@@ -390,9 +390,10 @@ band, channel, client count and a **Ligar/Desligar AP** button.
   `Method "SetProperty" ... doesn't exist` and the AP never starts.
 - **Starting the AP disconnects the client link and drops SSH.** The card
   keeps working on screen; *Desligar AP* kills the AP, but the client
-  return may need the station-type reset (`ip link down; iw dev wlan0 set
-  type managed; ip link up`) before the station supplicant starts. A
-  reboot is the fallback. Keep `wifi-ap-off`/`recover` on the PEN.
+  return is handled by `ap-down.sh`, which puts the interface back to
+  station type (`ip link down; iw dev wlan0 set type managed; ip link
+  up`) before the station supplicant starts. A reboot remains the
+  fallback. Keep `wifi-ap-off`/`recover` on the PEN.
 - The AP has no NAT to the car's cellular modem (traffic policy): a phone
   can connect and use local services, but there is no internet through it.
 

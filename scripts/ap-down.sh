@@ -21,5 +21,9 @@ done
 sleep 1
 ip addr flush dev wlan0 >/dev/null 2>&1
 ip link set wlan0 down >/dev/null 2>&1
+# Put the interface back to station before the client stack starts; without
+# this the client supplicant cannot take wlan0 back from the AP type.
+iw dev wlan0 set type managed >/dev/null 2>&1 || \
+    iw dev wlan0 set type __sta >/dev/null 2>&1
 ip link set wlan0 up >/dev/null 2>&1
 exit 0

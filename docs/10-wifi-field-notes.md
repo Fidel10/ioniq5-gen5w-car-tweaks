@@ -62,12 +62,10 @@ process keeps the old inode) and `systemctl restart wifi-daemon`.
   `pkill`), `ip link down` → `wl country PT` → `wl chanspec 149/20` →
   `iw dev wlan0 set type __ap` → `ip link up` → IP `10.10.0.1/24` →
   `wpa_supplicant -Dnl80211 ... -O`, full vendor config.
-- The test AP stayed up after the hold: the **client transition** did
-  not complete. Stop with the card's **Desligar AP** or a reboot.
-- Follow-up fix: before the client stack starts, put the interface back
-  to station type (`ip link down; iw dev wlan0 set type managed; ip link
-  up`). The bRANC9 branch carries the same fix ("reset the interface to
-  station type before the client stack starts").
+- The test AP stayed up after the hold because the client transition did
+  not reset the interface type. `ap-down.sh` now does
+  `ip link down; iw dev wlan0 set type managed; ip link up` before the
+  station supplicant starts, so **Desligar AP** returns to client.
 - The Omada EAP653 (EU) has no 149: its 5 GHz `channel_range` is
   5180–5700. Only the car AP (or another UNII-3 AP) can test 149.
 

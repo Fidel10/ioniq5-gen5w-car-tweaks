@@ -107,7 +107,7 @@ package layout; it is not a standalone build.
 | WiFi fast reconnect + BSSID pin | **Car-validated** | retry 15 s, boot grace 20 s, `scan_ssid=1`, pin to the stronger AP |
 | Scan with BSSID/freq + IP presets | **Car-validated** | `/scan` tested; join-with-IP exercised end-to-end on a second (5 GHz) SSID |
 | 5 GHz client (dedicated SSID, same VLAN) | **Car-validated** | 5200 MHz, same static IP, 117–195 Mbit/s vs 65–72 on 2.4 GHz |
-| 5 GHz AP mode | **Car-validated (2.4 + 5 GHz ch149)** | 2.4 GHz ch6 and 5 GHz ch149 (5745 MHz); phone 780 Mbps / `10.10.0.22`; AP stop→client needs the station-type reset |
+| 5 GHz AP mode | **Car-validated (2.4 + 5 GHz ch149)** | 2.4 GHz ch6 and 5 GHz ch149 (5745 MHz); phone 780 Mbps / `10.10.0.22`; AP stop resets the interface to station (ap-down) |
 | Battery page + gauge + instant power | **Car-validated** | negative regen, peak/regen, capacity, charge/V2L, conditioning/winter |
 | Battery daemon + charge-door hook | **Car-validated** | `/chargedoor` tests, hook fired, HA webhooks triggered |
 | Charge Port → HA → plug | **Car-validated** | webhook + automation + physical plug confirmed |
