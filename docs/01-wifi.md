@@ -17,7 +17,9 @@ static profile. All IPs/SSIDs below are examples; replace them.
   from another subnet the car associates but gets no usable IP.
 - `POST /client/join?ssid=…&psk=…&ip=…&gw=…&mask=…` is the supported way:
   it saves the profile and applies the static address.
-- AP mode is also 5 GHz (`carplay_band=5`, channel 36 → 5180 MHz); see
+- AP mode works on **both bands**: 2.4 GHz channel 6 and 5 GHz **channel
+  149 (5745 MHz)**, the only 5 GHz AP channels this firmware beacons.
+  Confirmed with a phone at **780 Mbps / 10.10.0.22**; see
   [AP mode](#ap-mode-5-ghz-hot-spot). Starting it drops the client link
   and SSH.
 
@@ -265,7 +267,7 @@ iw dev wlan0 scan 2>/dev/null \
   | grep -E '^BSS|freq:|signal:'
 ```
 
-Expect `freq: 5xxx` (5200 for channel 36). If the SSID is not in the scan,
+Expect `freq: 5xxx` (5200 for channel 40, 5745 for channel 149). If the SSID is not in the scan,
 the AP has not picked up the WLAN profile yet; wait and rescan. A join
 attempt against an SSID that is not yet advertised is what leaves the car
 in a "connected, no IP" loop.
@@ -360,11 +362,12 @@ band, channel, client count and a **Ligar/Desligar AP** button.
   card's *Desligar AP*).
 - The daemon runs a **plain AP without ConnMan**:
   - `/rw_data/wifi/ap-up.sh` stops ConnMan/OEM and every supplicant. For
-    5 GHz it first primes the **vendor chanspec while the interface is
-    down**: `wl ap 1`, `wl country PT`, `wl chanspec 149/20`. It then
-    assigns `10.10.0.1/24` and only afterwards starts `wpa_supplicant`
-    (`mode=2`, `frequency=5745`). The *IP-before-supplicant* order is what
-    actually beacons on this unit.
+    5 GHz it primes the **vendor chanspec while the interface is down**:
+    `wl country PT`, `wl chanspec 149/20`, then `iw dev wlan0 set type
+    __ap` (also down; `wl ap 1` is a no-op). It assigns `10.10.0.1/24`
+    and only afterwards starts `wpa_supplicant` (`mode=2`,
+    `frequency=5745`, full vendor config, `-O`). The *IP-before-supplicant*
+    order is what actually beacons on this unit.
   - 2.4 GHz uses channel 6 and skips the vendor prime.
   - `busybox udhcpd` serves `10.10.0.10–50`; `ap-down.sh` kills the AP
     supplicant/udhcpd and flushes the interface.
@@ -379,12 +382,17 @@ band, channel, client count and a **Ligar/Desligar AP** button.
   `iw reg get` may stay `country 00`, yet **ch149 beacons anyway** once
   the vendor chanspec is primed. (Car-observed on a Gen5W, 2026-11-30:
   ch149/5745, `SCOURGE-AA`, `10.42.0.1`, DHCP lease.)
+- **Confirmed on this car (2026-12-01):** 2.4 GHz channel 6 and 5 GHz
+  channel 149. A phone connected at **780 Mbps**, IP `10.10.0.22`,
+  signal −32 dB.
 - Do **not** use ConnMan tethering (`connmanctl tether wifi on`): after
   client mode disabled its WiFi technology, this vendor build answers
   `Method "SetProperty" ... doesn't exist` and the AP never starts.
 - **Starting the AP disconnects the client link and drops SSH.** The card
-  keeps working on screen; *Desligar AP* restores the client connection.
-  Keep `wifi-ap-off`/`recover` on the PEN as recovery paths.
+  keeps working on screen; *Desligar AP* kills the AP, but the client
+  return may need the station-type reset (`ip link down; iw dev wlan0 set
+  type managed; ip link up`) before the station supplicant starts. A
+  reboot is the fallback. Keep `wifi-ap-off`/`recover` on the PEN.
 - The AP has no NAT to the car's cellular modem (traffic policy): a phone
   can connect and use local services, but there is no internet through it.
 
@@ -436,8 +444,8 @@ Notes:
   −75 dBm or better: this car negotiated 117–195 Mbit/s at −73…−76 dBm,
   versus 65–72 Mbit/s on 2.4 GHz at −68…−72 dBm. Use 2.4 GHz for range or
   when 5 GHz drops below roughly −80 dBm.
-- Keep channel 36/5180 clear and in the AP's supported/regdomain set;
-  the car's AP fallback is channel 6 on 2.4 GHz.
+- Keep channel 149/5745 clear (the only 5 GHz AP band this
+  firmware beacons); the 2.4 GHz fallback is channel 6.
 - If both APs are around -80 dBm, a mesh node or AP closer to the car is the
   real fix.
 - Keep `boot_off=0` so the car reconnects in the background while it is on.
