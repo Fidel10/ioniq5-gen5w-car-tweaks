@@ -26,9 +26,16 @@ Prior art and related research:
   https://github.com/NecktiedHummingbird/ioniq-5-Reverse-Engineering
 
 That project's QEMU/VM and security research was used as prior art,
-especially for Android Auto and micom/Bluetooth findings. Its public release
+especially for the VM and micom/Bluetooth findings. Its public release
 explicitly excludes raw diagnostic exports and OEM material; none of that is
 included here either.
+
+  Gen5W cluster guidance and wireless AA notes
+  https://github.com/MurzzZ/gen5w_l-s5w_l
+
+The MurzzZ notes are documentation only (no source or installer); their
+fingerprint appendix is the source for the hash comparison in
+`docs/06-aa.md`. No code from that project is redistributed here.
 
 All vehicle work described here was performed on the owner's own car, parked
 and off-road, with backups and rollback. Nothing here is a jailbreak guide,
