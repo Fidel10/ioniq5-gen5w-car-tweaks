@@ -1,0 +1,72 @@
+# 13 — Controlo opt-in do AA (boot unit + USB)
+
+Objectivo: poder armar/desarmar o AA wireless **sem** deixar nada a forçar AA
+no dia a dia. O mecanismo é **opt-in por marker**: sem
+`/rw_data/aa/boot_aa`, nada corre.
+
+## Instalação (uma vez, no carro)
+
+```sh
+sh scripts/aa/install-aa-control.sh
+```
+
+Instala:
+- `/rw_data/aa/bin/aa-ap-toggle.sh`
+- `/rw_data/aa/bin/aa-boot.sh`
+- `/etc/systemd/system/aa-boot.service` (enabled; **inerte** sem o marker)
+
+Remover tudo:
+```sh
+sh scripts/aa/install-aa-control.sh --remove
+```
+
+## Comandos
+
+```sh
+rw_data/aa/bin/aa-ap-toggle.sh on      # arma AA no boot, ListenSPP + AP
+rw_data/aa/bin/aa-ap-toggle.sh off     # desarma, StopListenSPP, volta a cliente (IOT)
+rw_data/aa/bin/aa-ap-toggle.sh status  # modo, IP, SSID, SSH, marker, 5288
+```
+
+`on` faz:
+1. cria `/rw_data/aa/boot_aa`;
+2. pede ao daemon `mode=carplay` (AP `IONIQ5-CarPlay`, ch149);
+3. chama `ListenSPP` para o UUID do AA.
+
+`off` faz:
+1. remove o marker;
+2. `StopListenSPP`;
+3. pede `mode=client` (volta à IOT);
+4. se existir um tap antigo, corre `aa-tap-down.sh`.
+
+## USB (sem SSH)
+
+No root do stick, copiar `scripts/aa/usb/payload.sh` e **um** marker:
+- `aa_enable_ap` — arma AA + AP;
+- `aa_disable_ap` — desarma e volta a cliente;
+- `aa_status` — só lê o estado.
+
+O resultado fica em `aa_result.txt` no stick. O runner de USB do carro
+(tweaks/SINON) executa o `payload.sh` como root.
+
+## SSH no AP
+
+O dropbear está em `0.0.0.0:2222` e o firewall aceita 2222 no `wlan0`.
+Com o AP ligado, de um cliente do AP:
+
+```sh
+ssh car@10.10.0.1 -p 2222
+```
+
+## Vigilância de repos
+
+Foi criada uma automação diária (09:00, Europe/Lisbon) que consulta:
+`bRANC9/hkg_SCOURGE`, `nickles-lee/hkg_SCOURGE`,
+`LocalPaperAI/ioniq6-carplay`, `f-io/LIVI`,
+`NecktiedHummingbird/ioniq-5-Reverse-Engineering`,
+`MurzzZ/gen5w_l-s5w_l`. Só avisa quando o HEAD muda.
+
+## Estado actual
+
+O marker **não existe**: o carro está stock e **não anuncia AA**. O unit
+`aa-boot` pode estar instalado mas não faz nada até `aa-ap-toggle.sh on`.

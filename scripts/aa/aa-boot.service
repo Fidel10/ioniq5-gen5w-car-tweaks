@@ -1,0 +1,12 @@
+[Unit]
+Description=AA wireless bootstrap (opt-in: /rw_data/aa/boot_aa)
+After=vbtd.service wifi-daemon.service
+Wants=vbtd.service
+
+[Service]
+Type=oneshot
+ExecStart=/rw_data/aa/bin/aa-boot.sh
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target
