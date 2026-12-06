@@ -75,3 +75,31 @@ is used as a map, not as a ready patch.
 The VM, AppHomeScreen, micom and security research in that project is
 substantial and helped frame the VM/platform conclusions here. It is
 credited as prior art; this repository does not redistribute its files.
+
+## LocalPaperAI/ioniq6-carplay (wireless CarPlay, working)
+
+[LocalPaperAI/ioniq6-carplay](https://github.com/LocalPaperAI/ioniq6-carplay)
+— active (pushed 2026-12-06), same Gen5W `260128` family (IONIQ 6), rooted,
+no dongle. It builds on the `ioniq5-mods` iap2-bridge share and LIVI.
+
+What it confirms, directly useful here:
+
+- **Runtime patched `vbtd` by bind-mount + FIFO tap** (the same `cave.s`
+  approach) for the SPP RX/TX path; the phone's iAP2 bootstrap runs from a
+  userspace bridge.
+- **5 GHz AP on ch149** (`IONIQ6-CarPlay`) and the receiver is the car's own
+  `AppProjection` (AirPlay), not a replacement.
+- **SSH over the AP works**: from an AP client,
+  `ssh -p 2222 <user>@<unit-AP-IP>` (their runs: `192.168.68.150:2222`;
+  upstream documents `10.42.0.1`). It also has a USB `disable-ap`/`enable-ap`
+  control that toggles AP vs stock without SSH, and a preflight that checks
+  stock `vbtd`/framework hashes before touching anything.
+- Its `docs/RUNBOOK.md` notes that `com.lge.hkmc.avn.appprojection` exposes
+  only `AAConnectState`/`AOAPState` signals (no now-playing channel), and
+  that Bluetooth metadata goes through
+  `com.lge.hkmc.avn.BluetoothHMI.interface` — consistent with our AA
+  findings in `docs/12`.
+
+It does **not** implement Android Auto. Licence: repository says
+`NOASSERTION`; vendored components are GPL-3.0-or-later. Treat it as
+reference/integration experience; do not copy code without a licence check.
