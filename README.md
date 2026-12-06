@@ -113,7 +113,7 @@ package layout; it is not a standalone build.
 | Charge Port → HA → plug | **Car-validated** | webhook + automation + physical plug confirmed |
 | Climate tile (INT/EXT) | **Car-validated (visual)** | driver set temp + exterior; no measured cabin sensor |
 | Sensor catalogue | **Car-observed / derived** | names/IDs from the owner's firmware; not every bit layout validated |
-| Android Auto | **Offline-validated (stack); wired/wireless WIP — paused 2026-12-01** | seven hashes match the referenced build; no phone session yet; see docs/06. The `ld.so.preload` shim was removed because repeated `vbtd` restarts dropped the family's BT pairings; pairings are backed up (`vbt-20261201-204121.tar.gz`). Next: the bind-mounted patched-`vbtd` approach from the prior-art project, plus the AA RFCOMM/WPP handler. |
+| Android Auto | **Bluetooth + WPP car-validated; TCP/TLS 5288 pending (2026-12-05)** | The vendor `ListenSPP` publishes the AA record and opens RFCOMM channel 3; the phone sees Android Auto, connects, and (with the `vbtd` SPP tap + WPP responder) joins the AP and starts AA. It stops at the red error because nothing listens on `10.10.0.1:5288`. The vendor chain (`CAndroidAutoMain::setWifiConnectionInfo` → `RfcommManager` → `startTcpConnection` → `TcpServer`) is mapped, but `SupportWirelessAA` is a stub returning 0 and the AppProjection D-Bus `BluetoothRequest(a(ii))` is not externally invokable. Pairings backed up; see docs/12. |
 
 ---
 

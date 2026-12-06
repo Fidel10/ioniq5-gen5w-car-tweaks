@@ -53,3 +53,16 @@ falha a verificação).
 O shim não traz `aa_sessiond` nem os certificados; o TLS em 5288 não vai
 completar. O objetivo é provar que o telemóvel vê o carro como head unit AA
 wireless e troca WPP. A projeção exige a ronda seguinte (sessiond + certs).
+
+## Resultado do teste de 2026-12-05
+
+O plano funcionou até ao WPP e revelou o verdadeiro gate:
+
+- O `ListenSPP` do vendor (não o nosso shim) criou o record e o servidor RFCOMM
+  no **canal 3**; o telemóvel viu o AA, ligou-se e o vendor respondeu **UA**.
+- Com o tap no `vbtd` e o responder WPP, o telemóvel recebeu as credenciais,
+  **entrou no AP** (`10.10.0.15/.22/.45`) e **arrancou o AA**.
+- Falhou no **TCP/TLS 5288**: o `AppProjection` não arranca o `TcpServer`
+  porque o `vbtd` trata o AA como não-wireless (`SupportWirelessAA` stub = 0)
+  e o comando D-Bus do HMI não é invocável externamente.
+- Detalhes, cadeia interna e próximos passos: `docs/12-aa-wireless-findings.md`.

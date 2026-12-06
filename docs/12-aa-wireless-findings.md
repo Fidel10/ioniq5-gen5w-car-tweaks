@@ -1,0 +1,93 @@
+# 12 — AA wireless no carro: o que ficou provado (2026-12-05)
+
+**Estado:** transporte Bluetooth + WPP **provados em carro**; falta o **TCP/TLS 5288**.
+
+## O que funciona
+
+1. **SDP/servidor do vendor:** `ListenSPP` no objecto
+   `org.bluez.Adapter.Adapter.v2_0_lge1`, path `/lge1`,
+   interface `org.bluez.Adapter.Adapter.v2_0`:
+   ```sh
+   dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 \
+     /lge1 org.bluez.Adapter.Adapter.v2_0.ListenSPP \
+     string:"4DE17A00-52CB-11E6-BDF4-0800200C9A66" string:"Android Auto"
+   ```
+   O vendor publica o record e abre o RFCOMM num canal **escolhido por ele**
+   (no nosso carro, **canal 3**; o canal 8 do shim era recusado com `DM`).
+
+2. **O telemóvel vê o AA:** SDP `SERVICE_SEARCH_ATTR_REQ` → resposta com
+   `Android Auto` + `PROTOCOL_RFCOMM`; diala o canal 3; o carro responde **UA**
+   (`RFCOMM port opened`) e cria o objecto D-Bus
+   `/dev_<MAC>/serial_4de17a00…` com `status=connected`.
+
+3. **WPP:** com o tap no `vbtd` (patch `cave.s`, sha stock `55e21d07…` →
+   `7be16555…`), o RX chega a `/run/iap2bt/rx`; o `UIPC_Ioctl(RX_READY=8)`
+   é o que faz o BSA entregar os dados. O telemóvel envia
+   `WifiStartResponse` (id 7), `WifiInfoRequest` (id 2) e `WifiConnectStatus`
+   (id 6).
+   - Framing observado: **o length NÃO conta o message id** (`00 00 00 02` =
+     InfoRequest vazio).
+   - Responder com `WifiInfoResponse` (id 3, numeração "guide") pelo TX do tap
+     faz o telemóvel **entrar no AP** (`10.10.0.15/.22/.45`) e **arrancar o AA**.
+
+4. **Resultado visível:** notificação “A ligar ao Android Auto” e, no fim,
+   página vermelha de erro — porque `10.10.0.1:5288` **não tem listener**.
+
+## Cadeia do vendor (liblinux-head-unit.so)
+
+- `CAndroidAutoMain::setWifiConnectionInfo(path, WifiInfo)`
+  → `DeviceManager::setWifiConnectionInfo(wifiInfo)`
+  → `DeviceManager::startBluetoothConnection(path)`
+  → `RfcommManager::start(path)`
+  → `BluetoothConnection::startReadingMessages(path)`
+  (abre o path `O_RDONLY`/`O_WRONLY`, arranca a thread de leitura).
+- No `StartResponse`: `DeviceManager::sendStartWifiResponse` →
+  `DeviceManager::startTcpConnection(path)`.
+- `startTcpConnection` **cria o `TcpServer` na hora** (`new 0x118`,
+  `TcpServer::TcpServer(callback)`, guardado em `DeviceManager+0x30`) e chama
+  `TcpServer::start(ip, port)` → bind ao **5288**, TLS com os certificados do
+  firmware (`Android-Auto-Developer` + CA Google).
+- Pré-condições: `mWifiService` (`DeviceManager+0x79`) = 1, `DeviceInfo`
+  encontrado por `getDeviceInfoWithRfcommSocketPath(path)`, e o
+  `RfcommManager` com o `WifiInfo` preenchido.
+
+## Porque o vendor não arranca sozinho
+
+- `PersistenceInterface::GetSupportWirelessAA()` (e `CP`/`Wireless`) são
+  **stubs `xor eax,eax; ret`** no `vbtd-51`: devolvem sempre **0**. O
+  `ProjectionDeviceStateManager` nunca considera o AA como wireless.
+- `SetProjectionConnectionState(addr, type, wire, status)`:
+  - `status=3` guarda `address` e `wire=1`;
+  - `type` ficou **0** nos testes (não chega para o vendor tratar a sessão).
+- Serviço D-Bus do `AppProjection`:
+  `com.lge.hkmc.avn.appprojection` (`/com/lge/hkmc/avn/appprojection`).
+  `goToPPScreen` responde; `askPPBTAddress`, `ANDAUTO_CONNECT_REQ` e
+  `askDetectUSB` devolvem `0`.
+  Os métodos `RegisterRequest`/`BluetoothRequest`/`BluetoothResponse`
+  (`a(ii)`) **não são invocáveis externamente**: um cliente libdbus com a
+  assinatura correta recebe sempre
+  `UnknownMethod ... (signature 'a(ii)')`.
+
+## Artefactos usados
+
+- Tap: `vbtd-51` patchado `7be16555…` (cave de 817 B) por **bind-mount** de
+  `/tmp/vbtd-51.tap`; FIFOs `/run/iap2bt/{rx,tx}`; labels SMACK copiados do
+  stock (`execute=App::bluetooth`, `access=_`).
+- Responder WPP: frames de 1028 B (`u16 ch, u16 len, 1024 payload`) escritos
+  em `/run/iap2bt/tx`; o canal UIPC observado foi **11**.
+- `libaa_bootstrap.so` (backport do SPP record) sha `a8bc0c94…` — usado antes
+  de se perceber que o `ListenSPP` do vendor é o caminho certo.
+- Cliente `btreq` (libdbus) para `a(ii)` — serviu para provar que os métodos
+  não são invocáveis.
+- Backups de pareamentos: `vbt-pre-aa-*.tar.gz` (2 dispositivos).
+
+## Próximo gate
+
+1. **Injeção no `AppProjection`** (ptrace/gdb ou shim) para chamar
+   `setWifiConnectionInfo(path, WifiInfo)` / `startTcpConnection(path)` com o
+   **socket path RFCOMM** e o `WifiInfo` corretos; se abrir o 5288, o AA
+   completa com o stack nativo.
+2. **Servidor TLS nosso** no 5288 com os certificados do firmware (mais
+   pesado: sessão, vídeo, áudio, touch).
+3. Perceber o enum `ProjectionType` / a flag `SupportWirelessAA` para o
+   vendor tratar a sessão sem injeção.
