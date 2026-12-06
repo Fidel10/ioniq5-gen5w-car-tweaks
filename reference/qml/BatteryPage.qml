@@ -332,52 +332,53 @@ Item {
             x: 0
             y: 120
             width: 300
-            height: 190
+            height: 400
             radius: 14
             color: "#1B1B1B"
             border.color: "#333333"
             border.width: 1
 
+            QText { x: 20; y: 14; text: "State of charge"; font.pixelSize: 20; color: "#B0B0B0" }
             QText {
-                x: 20
-                y: 14
-                text: "State of charge"
-                font.pixelSize: 20
-                color: "#B0B0B0"
-            }
-            QText {
-                x: 20
-                y: 44
+                x: 20; y: 44
                 text: root.socKnown ? root.socShown.toFixed(0) + "%" : "--"
-                font.pixelSize: 56
-                textBold: true
-                color: "#FFFFFF"
+                font.pixelSize: 56; textBold: true; color: "#FFFFFF"
             }
             QText {
-                x: 20
-                y: 128
-                width: 260
+                x: 20; y: 128; width: 260
                 text: root.ready ? "vehicle READY" : "vehicle not ready"
                 font.pixelSize: 18
                 color: root.ready ? "#4CAF50" : "#B0B0B0"
             }
+            QText { x: 20; y: 156; width: 260; text: root.utility ? "utility mode" : "traction battery"; font.pixelSize: 15; color: "#7A7A7A" }
             QText {
-                x: 20
-                y: 156
-                width: 260
-                text: root.utility ? "utility mode" : "traction battery"
-                font.pixelSize: 15
-                color: "#7A7A7A"
-            }
-            QText {
-                x: 20
-                y: 174
-                width: 260
+                x: 20; y: 174; width: 260
                 text: "capacity " + root.capacityText
                       + (root.lowSocPct >= 0 ? " \u00b7 low " + root.lowSocPct + "%" : "")
-                font.pixelSize: 13
-                elide: Text.ElideRight
-                color: "#666666"
+                font.pixelSize: 13; elide: Text.ElideRight; color: "#666666"
+            }
+
+            Rectangle { x: 20; y: 200; width: 260; height: 1; color: "#333333" }
+            QText { x: 20; y: 214; text: "Charging"; font.pixelSize: 15; color: "#7A7A7A" }
+            QText {
+                x: 20; y: 236; width: 260
+                text: root.chargeStatus
+                font.pixelSize: 22; textBold: true; elide: Text.ElideRight
+                color: root.evCharging ? "#4CAF50" : "#FFFFFF"
+            }
+            QText { x: 20; y: 272; width: 260; text: root.targetText; font.pixelSize: 16; color: "#DDDDDD"; elide: Text.ElideRight }
+            QText { x: 20; y: 296; width: 260; text: root.remainText; font.pixelSize: 16; color: "#DDDDDD"; elide: Text.ElideRight }
+            QText {
+                x: 20; y: 322; width: 260
+                text: "fast " + (root.evFast ? "yes" : "no")
+                      + " \u00b7 std " + (root.evCharging && !root.evFast ? "yes" : "no")
+                font.pixelSize: 13; color: "#7A7A7A"; elide: Text.ElideRight
+            }
+            QText {
+                x: 20; y: 344; width: 260
+                text: "cable " + (root.cableKnown ? (root.cable ? "yes" : "no") : "?")
+                      + " \u00b7 0x326"
+                font.pixelSize: 12; color: "#666666"
             }
         }
 
@@ -386,67 +387,53 @@ Item {
             x: 880
             y: 120
             width: 300
-            height: 190
+            height: 400
             radius: 14
             color: "#1B1B1B"
             border.color: "#333333"
             border.width: 1
 
+            QText { x: 20; y: 14; text: "Minimum cell temperature"; font.pixelSize: 20; color: "#B0B0B0" }
             QText {
-                x: 20
-                y: 14
-                text: "Minimum cell temperature"
-                font.pixelSize: 20
-                color: "#B0B0B0"
-            }
-            QText {
-                x: 20
-                y: 44
+                x: 20; y: 44
                 text: root.battValid ? root.battMinC + " \u00b0C" : "--"
-                font.pixelSize: 48
-                textBold: true
-                color: root.battValid && root.battMinC >= root.idealC
-                       ? "#4CAF50" : "#FFFFFF"
+                font.pixelSize: 48; textBold: true
+                color: root.battValid && root.battMinC >= root.idealC ? "#4CAF50" : "#FFFFFF"
             }
-
             Rectangle {
-                x: 20
-                y: 124
-                width: 260
-                height: 10
-                radius: 5
-                color: "#2A2A2A"
-
+                x: 20; y: 120; width: 260; height: 10; radius: 5; color: "#2A2A2A"
                 Rectangle {
                     width: 260 * Math.max(0, Math.min(1, root.battMinC / 30))
-                    height: 10
-                    radius: 5
+                    height: 10; radius: 5
                     color: root.battMinC >= root.idealC ? "#4CAF50" : "#FFB300"
                 }
                 Rectangle {
                     x: 260 * (root.idealC / 30) - 1
-                    y: -3
-                    width: 3
-                    height: 16
-                    color: "#FFFFFF"
+                    y: -3; width: 3; height: 16; color: "#FFFFFF"
                 }
             }
+            QText { x: 20; y: 140; width: 260; text: "ideal for charging " + root.idealC + " \u00b0C"; font.pixelSize: 16; color: "#7A7A7A" }
+            QText { x: 20; y: 162; width: 260; text: "only minimum on 0x2FC \u00b7 no max"; font.pixelSize: 13; color: "#666666" }
+
+            Rectangle { x: 20; y: 200; width: 260; height: 1; color: "#333333" }
+            QText { x: 20; y: 214; text: "Heater"; font.pixelSize: 15; color: "#7A7A7A" }
             QText {
-                x: 20
-                y: 144
-                width: 260
-                text: "ideal for charging " + root.idealC + " \u00b0C"
-                font.pixelSize: 16
-                color: "#7A7A7A"
+                x: 20; y: 236; width: 260
+                text: root.heaterText + " \u00b7 " + root.heatText
+                font.pixelSize: 18; textBold: true; elide: Text.ElideRight
+                color: root.heatW > 0 ? "#4CAF50" : "#FFFFFF"
             }
+            QText { x: 20; y: 272; text: "V2L"; font.pixelSize: 15; color: "#7A7A7A" }
             QText {
-                x: 20
-                y: 166
-                width: 260
-                text: "only minimum on 0x2FC \u00b7 no max"
-                font.pixelSize: 13
-                color: "#666666"
+                x: 20; y: 294; width: 260
+                text: root.v2lText
+                font.pixelSize: 18; textBold: true; elide: Text.ElideRight
+                color: root.v2lTarget >= 0 ? "#4CAF50" : "#FFFFFF"
             }
+            QText { x: 20; y: 330; text: "Conditioning"; font.pixelSize: 15; color: "#7A7A7A" }
+            QText { x: 20; y: 352; width: 260; text: root.conditioningText; font.pixelSize: 18; textBold: true; color: "#FFFFFF" }
+            QText { x: 20; y: 382; text: "Winter mode"; font.pixelSize: 15; color: "#7A7A7A" }
+            QText { x: 160; y: 382; width: 120; text: root.winterText; font.pixelSize: 18; textBold: true; color: "#FFFFFF"; horizontalAlignment: Text.AlignRight }
         }
 
         // ---- Power ------------------------------------------------------
