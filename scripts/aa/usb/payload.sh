@@ -24,5 +24,14 @@ OUT=./aa_result.txt
         echo "== status =="
         "$T" status
     fi
+    if [ -f pull_all ]; then
+        echo "== pull-all =="
+        P=/rw_data/aa/bin/pull-all.sh
+        if [ -x "$P" ]; then
+            "$P" ./pull-all-out
+        else
+            echo "missing $P"
+        fi
+    fi
 } > "$OUT" 2>&1
 echo "done -> $OUT"

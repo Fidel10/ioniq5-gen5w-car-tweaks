@@ -70,3 +70,11 @@ Foi criada uma automação diária (09:00, Europe/Lisbon) que consulta:
 
 O marker **não existe**: o carro está stock e **não anuncia AA**. O unit
 `aa-boot` pode estar instalado mas não faz nada até `aa-ap-toggle.sh on`.
+
+## pull-all (snapshot read-only para USB)
+
+Marker `pull_all` no stick → `scripts/usb/pull-all.sh` (instalado em
+`/rw_data/aa/bin/pull-all.sh`) cria **um tar por partição montada** em
+`pull-all-out/`, com manifest, tamanhos e sha256. Exclui media, `navi_data`,
+`mnt-backup`, `lost+found` e cores; não escreve nada no carro. Para análise
+offline ou backup antes de experiências.
