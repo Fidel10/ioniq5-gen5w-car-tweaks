@@ -561,6 +561,56 @@ Item {
                 font.pixelSize: 16
                 color: "#666666"
             }
+
+            Item {
+                id: powerHist
+                x: 20; y: 336; width: 500; height: 44
+                property var samples: []
+                property int maxSamples: 150
+
+                Timer {
+                    interval: 1000; repeat: true; running: root.visible
+                    onTriggered: {
+                        var v = root.driveValid ? root.driveKw : 0
+                        var a = powerHist.samples.slice()
+                        a.push(v)
+                        if (a.length > powerHist.maxSamples)
+                            a = a.slice(a.length - powerHist.maxSamples)
+                        powerHist.samples = a
+                        histCanvas.requestPaint()
+                    }
+                }
+
+                Canvas {
+                    id: histCanvas
+                    anchors.fill: parent
+                    onPaint: {
+                        var ctx = getContext("2d")
+                        ctx.clearRect(0, 0, width, height)
+                        var w = width, h = height
+                        var y0 = h - (100 / 260) * h
+                        ctx.strokeStyle = "#3A3A3A"; ctx.lineWidth = 1
+                        ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(w, y0); ctx.stroke()
+                        var s = powerHist.samples
+                        var n = powerHist.maxSamples
+                        for (var i = 0; i < s.length; i++) {
+                            var v = Math.max(-100, Math.min(160, s[i]))
+                            var x = i * (w / (n - 1))
+                            var y = h - ((v + 100) / 260) * h
+                            var top = Math.min(y, y0)
+                            var bh = Math.max(1, Math.abs(y - y0))
+                            ctx.fillStyle = v < 0 ? "#4CAF50" : "#B0B0B0"
+                            ctx.fillRect(x, top, 2, bh)
+                        }
+                    }
+                }
+            }
+            QText {
+                x: 20; y: 382
+                text: "last 2.5 min \u00b7 draw \u2191 regen \u2193"
+                font.pixelSize: 11
+                color: "#666666"
+            }
         }
 
         QText {
