@@ -14,8 +14,8 @@ It is installed globally for OpenCode at:
 and the car-specific context lives here:
 
 ```
-design/PRODUCT.md   what the pages are for, who reads them, success criteria
-design/DESIGN.md    tokens, type scale, geometry, components, bans, checklist
+PRODUCT.md          what the pages are for, who reads them, success criteria
+DESIGN.md           tokens, type scale, geometry, components, bans, checklist
 ```
 
 ## Why the extra context
@@ -32,9 +32,9 @@ critique honest for this surface.
 2. Load the skill and run the context in this directory:
 
    ```sh
-   cd design
+   cd /root/hkg_SCOURGE-car-tweaks
    ~/.config/opencode/skills/impeccable/scripts/impeccable context \
-       --target ../reference/qml/BatteryPage.qml
+       --target reference/qml/BatteryPage.qml
    ```
 
 3. Ask for a **critique** (or `audit`, `polish`, `bolder`, `quieter`). The
