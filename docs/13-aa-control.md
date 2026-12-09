@@ -78,3 +78,10 @@ Marker `pull_all` no stick → `scripts/usb/pull-all.sh` (instalado em
 `pull-all-out/`, com manifest, tamanhos e sha256. Exclui media, `navi_data`,
 `mnt-backup`, `lost+found` e cores; não escreve nada no carro. Para análise
 offline ou backup antes de experiências.
+
+## Repos vigiados
+
+A automação diária (09:00) consulta: `bRANC9/hkg_SCOURGE`,
+`nickles-lee/hkg_SCOURGE`, `LocalPaperAI/ioniq6-carplay`,
+`rastalr/gen5w-wireless-aa`, `f-io/LIVI`,
+`NecktiedHummingbird/ioniq-5-Reverse-Engineering`, `MurzzZ/gen5w_l-s5w_l`.

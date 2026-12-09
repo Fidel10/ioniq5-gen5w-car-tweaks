@@ -91,3 +91,17 @@
    pesado: sessão, vídeo, áudio, touch).
 3. Perceber o enum `ProjectionType` / a flag `SupportWirelessAA` para o
    vendor tratar a sessão sem injeção.
+
+## Resolved by the same-unit reference (2026-12-09)
+
+`rastalr/gen5w-wireless-aa` (same 2024 IONIQ 5 Gen5W, AGPL-3.0) reports a
+validated wireless AA session and resolves the gate above:
+
+- the stock core's `TcpServer` is started on **`0.0.0.0:5278`** by patching
+  `liblinux-head-unit.so` (base SHA `110481…`, which **matches our car**);
+- `aa_relay` listens on **`:5277`** and connects on accept to `:5278`;
+- the phone gets `<AP>:5277` in the WPP response, does the plaintext version
+  exchange and then TLS (core is TLS client, phone is TLS server);
+- WPP uses the same `vbtd` SPP tap (`7be16555…`) + `aa_spp_bridge`;
+- the AP there is `10.42.0.1` ch36; ours is `10.10.0.1` ch149, so the relay
+  and WPP port must be re-pointed, not the rest.

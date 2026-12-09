@@ -113,7 +113,7 @@ package layout; it is not a standalone build.
 | Charge Port → HA → plug | **Car-validated** | webhook + automation + physical plug confirmed |
 | Climate tile (INT/EXT) | **Car-validated (visual)** | driver set temp + exterior; no measured cabin sensor |
 | Sensor catalogue | **Car-observed / derived** | names/IDs from the owner's firmware; not every bit layout validated |
-| Android Auto | **Bluetooth + WPP car-validated; TCP/TLS 5288 pending (2026-12-05)** | The vendor `ListenSPP` publishes the AA record and opens RFCOMM channel 3; the phone sees Android Auto, connects, and (with the `vbtd` SPP tap + WPP responder) joins the AP and starts AA. It stops at the red error because nothing listens on `10.10.0.1:5288`. The vendor chain (`CAndroidAutoMain::setWifiConnectionInfo` → `RfcommManager` → `startTcpConnection` → `TcpServer`) is mapped, but `SupportWirelessAA` is a stub returning 0 and the AppProjection D-Bus `BluetoothRequest(a(ii))` is not externally invokable. Pairings backed up; see docs/12. |
+| Android Auto | **Working reference on the same unit (rastalr, 2026-12-09); adaptation planned** | The same-unit AGPL project patches `liblinux-head-unit.so` (our SHA matches) to start the AA `TcpServer` on `0.0.0.0:5278`, with a `5277 -> 5278` relay; WPP announces `<AP>:5277` and TLS runs core-client/phone-server. Our AP is `10.10.0.1` ch149; adaptation is the next step. See docs/08 and docs/12. |
 
 ---
 

@@ -103,3 +103,37 @@ What it confirms, directly useful here:
 It does **not** implement Android Auto. Licence: repository says
 `NOASSERTION`; vendored components are GPL-3.0-or-later. Treat it as
 reference/integration experience; do not copy code without a licence check.
+
+## rastalr/gen5w-wireless-aa (working wireless AA on the same unit)
+
+[rastalr/gen5w-wireless-aa](https://github.com/rastalr/gen5w-wireless-aa) —
+AGPL-3.0 (the `scripts/vbtd/` part is GPL-3.0-or-later), published
+2026-12-09 for a **2024 EU IONIQ 5 Gen5W (S5W_L)**, the same unit family as
+ours. It reports a validated 15-minute pure no-USB wireless AA session
+(video, audio, input).
+
+Its key facts line up with ours exactly:
+
+- Stock `liblinux-head-unit.so` base SHA-256
+  `11048155923138422fa3028017172761d6b40810d344d697e87669336ec95267`
+  **matches our car's file**; stock `vbtd-51` SHA `55e21d07…` also matches.
+- The signed `AppProjection` is not patched. Only `liblinux-head-unit.so` is
+  patched: a cave at `DeviceManager::start` creates/starts the AA `TcpServer`
+  on `0.0.0.0:5278`, a timer hook re-creates it, `DeviceManager::shutdown`
+  is NOPed, init is made re-entrant, `DeviceType NONE` is mapped to
+  `WIRELESS`, and a CID stub keeps the phone id.
+- `aa_relay` listens on `:5277` and connects to `127.0.0.1:5278` only when
+  the phone connects (connect-on-accept; an early connect makes the stock
+  transport see `EAGAIN` and die). The phone speaks plaintext AA version
+  exchange, then TLS with the **core as TLS client and the phone as TLS
+  server** — no custom certificates on the car.
+- WPP comes from the same `vbtd` SPP tap (`7be16555…`) plus
+  `aa_spp_bridge`; the bridge reads the AP SSID/PSK and announces
+  `<AP-IP>:5277` (their AP is `10.42.0.1`, channel 36).
+- `wifi1b` owns the AP; `aa-pure-ap.service` starts AP + relay at boot and a
+  watchdog returns to client if no relay session appears in 5 minutes.
+
+Our adaptation: keep our AP (`10.10.0.1`, ch149) and wifi daemon, but use
+the patched lib, `aa_relay` `:5277 -> :5278`, and announce `10.10.0.1:5277`
+in the WPP response. The repo's `:5278` core port is the piece our earlier
+`:5288` work was missing.
