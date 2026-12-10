@@ -52,3 +52,9 @@ Requires `qmlscene` (Qt 5) and uses the software backend; writes
 - Touch targets: sidebar rows are 27 px high in the mock; use ≥48 px rows for
   the final in-car version, or a scrollable list.
 - Never deploy the demo values as real data.
+
+Reference update: `cohaolain/ndg` independently ported our HomeScreen pages
+into its gui=1 hub with a Settings-grid tile + bind-mounted grid file +
+`Loader` pages in `/tmp/.ndg_hs/`. That is the same low-risk integration
+pattern to use here (one bind-mounted entry file, pages loaded from tmpfs),
+and it confirms the sidebar/hub direction.

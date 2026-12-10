@@ -112,3 +112,26 @@ its AppProjection hook/hashes. Our `AppProjection` SHA
 (`8f0096bc…`) and stock `vbtd-51` (`55e21d07…`) match the project, so the
 same build inputs apply; only the stock binaries need to be pulled from the
 car before building.
+
+## NDG (Inster) — independent working AA by RAM-only injection
+
+`cohaolain/ndg` (Inster, 260128) reports a working wireless AA session with a
+different mechanism from rastalr:
+
+- a guarded **ptrace injector** loads `ndg_aa_native.so` into `AppProjection`
+  (no liblinux patch on disk); it cold-starts the factory receiver;
+- the WPP `WifiVersionResponse` returned **-8** because the HU sent
+  `CHANNELS_5GHZ_ONLY` with no channel list; NDG appends field 4 = `[5745]`
+  to the HU→phone frame and the phone answers **status 0**;
+- the vbtd SPP tap feeds a **PTY** into `DeviceManager::startBluetoothConnection`;
+  the factory `TcpServer :5288` opens;
+- it runs its own DHCP (busybox `udhcpd`), and **holds `:5288` for 180 s**
+  after the phone closes RFCOMM, because the hand-over to Wi-Fi happens after
+  SPP drops; closing early was their bug;
+- a RAM-only DPI patch (200/160/240) changes the AA layout size.
+
+This confirms the same transport chain we documented and gives a second,
+RAM-only path. Unlike rastalr's AGPL lib patch, NDG has **no licence file**;
+use the facts, not the code. Also useful: its `features/ui-pages-port/README`
+documents the Settings-tile + bind-mounted grid + `Loader` pattern for adding
+pages without restarting AppHomeScreen.

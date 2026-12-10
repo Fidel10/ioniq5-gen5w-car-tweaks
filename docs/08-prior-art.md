@@ -147,3 +147,30 @@ differs from ours but the vendor hashes match). It also publishes the
 `0x6ff5fd`), via `scripts/vbtd/build_connectable.py`. That removes the
 "car backup only" gap for the SPP tap; we still need to pull our stock
 `vbtd-51` from the car to build it.
+
+## cohaolain/ndg (Inster; our UI and transport as reference)
+
+[cohaolain/ndg](https://github.com/cohaolain/ndg) — "open add-ons for
+Hyundai/Kia Gen5W head units", developed on an **Inster, 260128**. It is
+RAM-only (tmpfs, bind mounts, in-process patches) and ships no vendor files.
+The repository has **no LICENSE file** (the README points to one that is not
+present), so treat it as reference/documentation only; do not copy code.
+
+It explicitly credits this project:
+
+- `features/aa-wireless/README.md` calls Fidel10/SCOURGE the **validated
+  transport method** and our `docs/12-aa-wireless-findings.md` "the proven
+  chain"; our repo is cloned under `extras/ioniq5-gen5w-car-tweaks/`.
+- `features/ui-pages-port/README.md` is literally **"Fidel10 HomeScreen pages
+  → our gui=1 AppHomeScreen hub, RAM-only"**: it ports Battery/Power, Speed,
+  Climate, Wi-Fi/SSH, Tweaks, Payloads and Info into a Settings-grid tile +
+  bind-mounted grid file + `Loader` pages in `/tmp/.ndg_hs/`.
+
+Its AA result is an independent, **RAM-only alternative** to the rastalr
+lib patch: a guarded ptrace injector loads `ndg_aa_native.so` into
+`AppProjection`, drives the factory receiver, fixes the WPP `-8` status by
+appending the 5 GHz channel list (5745), bridges SPP through the `vbtd` tap
+into a PTY, runs its own DHCP, and holds `:5288` open for 180 s after the
+phone drops RFCOMM. It reports wireless AA working on 2026-12-08 (video,
+touch, audio) and adds a DPI patch. The README's feature table still says
+"in progress"; the on-car section is the current status.

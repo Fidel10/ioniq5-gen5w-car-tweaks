@@ -83,5 +83,5 @@ offline ou backup antes de experiências.
 
 A automação diária (09:00) consulta: `bRANC9/hkg_SCOURGE`,
 `nickles-lee/hkg_SCOURGE`, `LocalPaperAI/ioniq6-carplay`,
-`rastalr/gen5w-wireless-aa`, `f-io/LIVI`,
+`rastalr/gen5w-wireless-aa`, `cohaolain/ndg`, `f-io/LIVI`,
 `NecktiedHummingbird/ioniq-5-Reverse-Engineering`, `MurzzZ/gen5w_l-s5w_l`.
