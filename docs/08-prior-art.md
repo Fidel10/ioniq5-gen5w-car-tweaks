@@ -153,8 +153,13 @@ differs from ours but the vendor hashes match). It also publishes the
 [cohaolain/ndg](https://github.com/cohaolain/ndg) — "open add-ons for
 Hyundai/Kia Gen5W head units", developed on an **Inster, 260128**. It is
 RAM-only (tmpfs, bind mounts, in-process patches) and ships no vendor files.
-The repository has **no LICENSE file** (the README points to one that is not
-present), so treat it as reference/documentation only; do not copy code.
+The repository was first published without a licence, then **rewritten**
+(force-push) on 2026-12-10: the old clone `aba3f100` is obsolete; the current
+HEAD is `9878095b`, with **GPL-3.0-or-later** in `LICENSE.md`, expanded linked
+credits, `docs/research` removed and date-stamped evidence files renamed. The
+AA/UI technical content is otherwise the same (dates stripped, private paths
+replaced). Code reuse is now possible under GPLv3 (copyleft) — check
+compatibility with this repo's AGPL-3.0 before copying.
 
 It explicitly credits this project:
 

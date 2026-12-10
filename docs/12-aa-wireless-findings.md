@@ -131,7 +131,8 @@ different mechanism from rastalr:
 - a RAM-only DPI patch (200/160/240) changes the AA layout size.
 
 This confirms the same transport chain we documented and gives a second,
-RAM-only path. Unlike rastalr's AGPL lib patch, NDG has **no licence file**;
-use the facts, not the code. Also useful: its `features/ui-pages-port/README`
+RAM-only path. NDG was relicensed on 2026-12-10 as **GPL-3.0-or-later** (old
+clone `aba3f100` is obsolete; current HEAD `9878095b`); code reuse is possible
+under GPLv3, but check compatibility with our AGPL-3.0 first. Also useful: its `features/ui-pages-port/README`
 documents the Settings-tile + bind-mounted grid + `Loader` pattern for adding
 pages without restarting AppHomeScreen.
