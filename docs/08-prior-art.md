@@ -137,3 +137,13 @@ Our adaptation: keep our AP (`10.10.0.1`, ch149) and wifi daemon, but use
 the patched lib, `aa_relay` `:5277 -> :5278`, and announce `10.10.0.1:5277`
 in the WPP response. The repo's `:5278` core port is the piece our earlier
 `:5288` work was missing.
+
+Update 2026-12-10: the project now states the validated target as a 2024 EU
+IONIQ 5 `NE_E.EUR.S5W_L.001.001.260128` (same `260128` build; the model prefix
+differs from ours but the vendor hashes match). It also publishes the
+**AppProjection** hash (`8f0096bc…`, identical to our file), the
+`+0x91bb0` AppProjection hook notes, and a reproducible build for the
+**connectable tap `459d9147…`** (`7be16555…` plus a 6-byte delta at
+`0x6ff5fd`), via `scripts/vbtd/build_connectable.py`. That removes the
+"car backup only" gap for the SPP tap; we still need to pull our stock
+`vbtd-51` from the car to build it.

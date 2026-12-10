@@ -105,3 +105,10 @@ validated wireless AA session and resolves the gate above:
 - WPP uses the same `vbtd` SPP tap (`7be16555…`) + `aa_spp_bridge`;
 - the AP there is `10.42.0.1` ch36; ours is `10.10.0.1` ch149, so the relay
   and WPP port must be re-pointed, not the rest.
+
+Update 2026-12-10: the reference now has a reproducible **connectable**
+`vbtd` tap (`459d9147…` = `7be16555…` + 6 bytes at `0x6ff5fd`) and documents
+its AppProjection hook/hashes. Our `AppProjection` SHA
+(`8f0096bc…`) and stock `vbtd-51` (`55e21d07…`) match the project, so the
+same build inputs apply; only the stock binaries need to be pulled from the
+car before building.
