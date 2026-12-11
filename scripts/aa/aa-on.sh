@@ -111,15 +111,22 @@ if ! ip -4 addr show wlan0 2>/dev/null | grep -q '10.10.0.1'; then
 fi
 log "AP up at 10.10.0.1"
 
-# --- 7. one-shot watchdog: no phone accept in 5 min -> client
-(
-    sleep 300
-    if ! grep -q 'accept from' /tmp/aa_relay.log 2>/dev/null; then
-        log "watchdog: no phone accept, returning to client"
-        "$HTTP" POST /mode?value=client >> "$LOG" 2>&1
-        [ -x "$BIN/aa-fw-5277.sh" ] && "$BIN/aa-fw-5277.sh" off >> "$LOG" 2>&1
-    else
-        log "watchdog: phone session seen, keeping AP"
-    fi
-) >/dev/null 2>&1 &
+# --- 7. optional watchdog: only if no phone accept (never drops a live session)
+WATCH=${AA_WATCHDOG_SECONDS:-0}
+[ "$BOOT" = "--boot" ] && WATCH=${AA_WATCHDOG_SECONDS:-300}
+if [ "$WATCH" -gt 0 ]; then
+    (
+        sleep "$WATCH"
+        if ! grep -q 'accept from' /tmp/aa_relay.log 2>/dev/null; then
+            log "watchdog: no phone accept in ${WATCH}s, returning to client"
+            "$HTTP" POST /mode?value=client >> "$LOG" 2>&1
+            [ -x "$BIN/aa-fw-5277.sh" ] && "$BIN/aa-fw-5277.sh" off >> "$LOG" 2>&1
+        else
+            log "watchdog: phone session seen, keeping AP"
+        fi
+    ) >/dev/null 2>&1 &
+    log "watchdog ${WATCH}s armed"
+else
+    log "watchdog disabled (manual run)"
+fi
 log "done"

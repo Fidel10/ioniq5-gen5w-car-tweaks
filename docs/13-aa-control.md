@@ -103,6 +103,6 @@ aa-status.sh             # mode/IP/lib/vbtd/pids/listeners/firewall/marker
 it talks to the wifi daemon on `127.0.0.1:8090` (`POST /carplay/start`,
 `POST /mode?value=client`).
 
-Boot opt-in: `touch /rw_data/aa/boot_aa` and reboot; `aa-boot.service` is
+The optional watchdog is `AA_WATCHDOG_SECONDS`; manual `aa-on.sh` leaves it at 0, `--boot` uses 300 s and only returns to client if no `accept from` appears. Boot opt-in: `touch /rw_data/aa/boot_aa` and reboot; `aa-boot.service` is
 already enabled and will run `aa-on.sh --boot`. Remove the marker to disable.
 Do not enable it while you need IOT/SSH: AP mode owns `wlan0`.
