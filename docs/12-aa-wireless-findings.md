@@ -136,3 +136,39 @@ clone `aba3f100` is obsolete; current HEAD `9878095b`); code reuse is possible
 under GPLv3, but check compatibility with our AGPL-3.0 first. Also useful: its `features/ui-pages-port/README`
 documents the Settings-tile + bind-mounted grid + `Loader` pattern for adding
 pages without restarting AppHomeScreen.
+
+## Field integration pitfalls (rastalr, 2026-12-11)
+
+The reference now documents three stacked failures that mimic one AA bug; check
+them in this order:
+
+1. **SDP/AA record after vbtd is up.** `ListenSPP` from an `LD_PRELOAD`
+   constructor is lost when vbtd finishes initialising; re-issue it from an
+   external keepalive on every vbtd PID change (our `aa-ap-toggle.sh` already
+   does this after boot).
+2. **The firewall must accept TCP 5277 from the AP subnet.** Stock `INPUT` is
+   `DROP`; the phone can join the AP and say "Connected via Android Auto"
+   while no TCP session reaches the relay. The core on `127.0.0.1:5278` needs
+   no inbound rule. Our `scripts/aa/aa-fw-5277.sh` adds an `AA_RELAY_5277`
+   chain (only `10.10.0.0/24 -> tcp/5277`) and `aa-ap-toggle.sh on` calls it.
+3. **A black screen is usually the UI, not AA.** `AppHomeScreen` can crash on a
+   null QML engine and Weston can abort on a pixman assert; transport can be
+   fully up. Check `pidof AppHomeScreen`, Weston and surface `4010` first.
+
+Also from the same field report:
+
+- **Do not use a full `ApplicationLauncher` restart for install/restore.** It
+  has blacked the 360 camera on stock; a targeted **AppProjection-only restart
+  (app ID 110)** kept the camera alive. Recover a black camera with a full
+  reboot, AA disabled, and verify it before the next trial. Surface `4010` is
+  the playerengine/GStreamer identity; do not invent a replacement.
+- **Install the patched vbtd as a real file at `/tmp/vbtd`** (copy → chsmack →
+  atomic mv), not as a bind mount over `/app/bin/vbtd-51`: the systemd service
+  has a private mount namespace and may not see the bind mount.
+- **The validated `liblinux-head-unit.so` is MD5 `9236fb6e…` (659456 bytes);
+  the current source tree does not reproduce it bit-for-bit.** Our local build
+  `0b30f9aa…` is a new build and must be validated on the car; do not present
+  it as the validated artifact.
+- **Do not combine the rastalr lib patch with a native injector (NDG/MurzzZ).**
+  Two APs on `wlan0` and the patched `vbtd`/lib make the byte-guarded hooks
+  refuse by design.

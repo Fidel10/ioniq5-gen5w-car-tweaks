@@ -31,12 +31,13 @@ rw_data/aa/bin/aa-ap-toggle.sh status  # modo, IP, SSID, SSH, marker, 5288
 `on` faz:
 1. cria `/rw_data/aa/boot_aa`;
 2. pede ao daemon `mode=carplay` (AP `IONIQ5-CarPlay`, ch149);
-3. chama `ListenSPP` para o UUID do AA.
+3. abre **TCP 5277** para a sub-rede do AP (`aa-fw-5277.sh`);
+4. chama `ListenSPP` para o UUID do AA.
 
 `off` faz:
 1. remove o marker;
 2. `StopListenSPP`;
-3. pede `mode=client` (volta à IOT);
+3. pede `mode=client` (volta à IOT) e fecha as regras 5277;
 4. se existir um tap antigo, corre `aa-tap-down.sh`.
 
 ## USB (sem SSH)

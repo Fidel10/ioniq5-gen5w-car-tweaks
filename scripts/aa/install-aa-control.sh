@@ -21,7 +21,8 @@ mkdir -p "$AA/bin" "$AA/backup"
 cp -f "$DIR/aa-ap-toggle.sh" "$AA/bin/aa-ap-toggle.sh"
 cp -f "$DIR/aa-boot.sh" "$AA/bin/aa-boot.sh"
 cp -f "$DIR/../usb/pull-all.sh" "$AA/bin/pull-all.sh"
-chmod 755 "$AA/bin/aa-ap-toggle.sh" "$AA/bin/aa-boot.sh" "$AA/bin/pull-all.sh"
+cp -f "$DIR/aa-fw-5277.sh" "$AA/bin/aa-fw-5277.sh"
+chmod 755 "$AA/bin/aa-ap-toggle.sh" "$AA/bin/aa-boot.sh" "$AA/bin/pull-all.sh" "$AA/bin/aa-fw-5277.sh"
 
 mount -o remount,rw / 2>/dev/null || true
 cp -f "$DIR/aa-boot.service" "$UNIT"

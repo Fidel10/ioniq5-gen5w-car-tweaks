@@ -8,6 +8,7 @@
 set -u
 AA=/rw_data/aa
 CFG=/rw_data/wifi/config.conf
+FW=$AA/bin/aa-fw-5277.sh
 LOG=$AA/ap-toggle.log
 BUS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /tmp/session_appmgr.env 2>/dev/null | head -n1)
 log(){ echo "$(date -u 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
@@ -32,7 +33,8 @@ status(){
     echo "ssid: $(iw dev wlan0 info 2>/dev/null | sed -n 's/^[[:space:]]*ssid //p')"
     echo "ssh:  $(cat /rw_data/wifi/ssh.bound 2>/dev/null)"
     echo "aa_boot_marker: $([ -f $AA/boot_aa ] && echo yes || echo no)"
-    echo "listen_5288: $( (netstat -ltn 2>/dev/null || ss -ltn 2>/dev/null) | grep -c ':5288')"
+    echo "listen_5277: $( (netstat -ltn 2>/dev/null || ss -ltn 2>/dev/null) | grep -c ':5277')"
+    echo "fw_5277: $(iptables -S AA_RELAY_5277 2>/dev/null | grep -c 'dport 5277')"
 }
 
 case "${1:-status}" in
@@ -42,6 +44,7 @@ on)
     log "on: marker armed; starting AP"
     daemon "/mode?value=carplay"
     sleep 4
+    [ -x "$FW" ] && "$FW" on >> "$LOG" 2>&1
     listen_spp ListenSPP
     log "on: done"
     status
@@ -51,6 +54,7 @@ off)
     log "off: marker removed"
     listen_spp StopListenSPP
     daemon "/mode?value=client"
+    [ -x "$FW" ] && "$FW" off >> "$LOG" 2>&1
     sleep 2
     # Remove a preload/unit left by an older tap test, if the helper is present.
     [ -x "$AA/bin/aa-tap-down.sh" ] && "$AA/bin/aa-tap-down.sh" >> "$LOG" 2>&1
