@@ -155,10 +155,13 @@ Hyundai/Kia Gen5W head units", developed on an **Inster, 260128**. It is
 RAM-only (tmpfs, bind mounts, in-process patches) and ships no vendor files.
 The repository was first published without a licence, then **rewritten**
 (force-push) on 2026-12-10: the old clone `aba3f100` is obsolete; the current
-HEAD is `9878095b`, with **GPL-3.0-or-later** in `LICENSE.md`, expanded linked
+HEAD is `b8ff1bb` (2026-12-11; two docs-only commits after the rewrite),
+with **GPL-3.0-or-later** in `LICENSE.md`, expanded linked
 credits, `docs/research` removed and date-stamped evidence files renamed. The
 AA/UI technical content is otherwise the same (dates stripped, private paths
-replaced). Code reuse is now possible under GPLv3 (copyleft) — check
+replaced). The new docs add direct links to the **`ndg-stick` main-build artifact**
+under GitHub Actions, so a ready-to-copy stick can now be downloaded without
+building. Code reuse is now possible under GPLv3 (copyleft) — check
 compatibility with this repo's AGPL-3.0 before copying.
 
 It explicitly credits this project:
