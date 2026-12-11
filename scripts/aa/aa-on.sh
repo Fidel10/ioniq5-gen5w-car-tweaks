@@ -95,8 +95,19 @@ else
         "$IPT" -I INPUT 1 -i wlan0 -j AA_RELAY_5277
 fi
 
+if [ "$BOOT" = "--prep" ]; then
+    log "prep done (relay/bridge/firewall ready; AP left to the tile)"
+    exit 0
+fi
+
 # --- 6. AP (the daemon has no wget/curl; we ship aa-http)
+i=0
+while [ $i -lt 60 ]; do
+    "$HTTP" GET /status >/dev/null 2>&1 && break
+    i=$((i+1)); sleep 1
+done
 log "starting AP"
+
 "$HTTP" POST /carplay/start >> "$LOG" 2>&1
 i=0
 while [ $i -lt 30 ]; do
