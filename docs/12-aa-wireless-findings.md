@@ -158,10 +158,12 @@ them in this order:
 Also from the same field report:
 
 - **Do not use a full `ApplicationLauncher` restart for install/restore.** It
-  has blacked the 360 camera on stock; a targeted **AppProjection-only restart
-  (app ID 110)** kept the camera alive. Recover a black camera with a full
-  reboot, AA disabled, and verify it before the next trial. Surface `4010` is
-  the playerengine/GStreamer identity; do not invent a replacement.
+  has blacked the 360 camera on stock cars that have one; **our car has no 360
+  camera, so that specific symptom does not apply**, but a targeted
+  **AppProjection-only restart (app ID 110)** is still the safer, less invasive
+  path (it keeps AppCamera/AppHomeScreen/Weston alive). If the car has a normal
+  rear camera, confirm it still works after the trial. Surface `4010` is the
+  playerengine/GStreamer identity; do not invent a replacement.
 - **Install the patched vbtd as a real file at `/tmp/vbtd`** (copy → chsmack →
   atomic mv), not as a bind mount over `/app/bin/vbtd-51`: the systemd service
   has a private mount namespace and may not see the bind mount.
