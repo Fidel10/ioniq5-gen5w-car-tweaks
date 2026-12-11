@@ -113,7 +113,7 @@ package layout; it is not a standalone build.
 | Charge Port → HA → plug | **Car-validated** | webhook + automation + physical plug confirmed |
 | Climate tile (INT/EXT) | **Car-validated (visual)** | driver set temp + exterior; no measured cabin sensor |
 | Sensor catalogue | **Car-observed / derived** | names/IDs from the owner's firmware; not every bit layout validated |
-| Android Auto | **Working reference on the same unit (rastalr, 2026-12-09); adaptation planned** | The same-unit AGPL project patches `liblinux-head-unit.so` (our SHA matches) to start the AA `TcpServer` on `0.0.0.0:5278`, with a `5277 -> 5278` relay; WPP announces `<AP>:5277` and TLS runs core-client/phone-server. Our AP is `10.10.0.1` ch149; adaptation is the next step. See docs/08 and docs/12. |
+| Android Auto | **Working on our car (2026-12-11, wireless, AP mode)** | The rastalr profile (liblinux patch → core `:5278`, relay `:5277`, WPP via the vbtd tap) ran a full session on our car: phone joined `IONIQ5-CarPlay`, relay accepted `10.10.0.45`, TLS stream until the AP was turned off. Logs/state in `docs/16-aa-working-2026-12-11.md`; lib build `0b30f9aa…` (not rastalr's `9236fb6e…`). |
 
 ---
 
