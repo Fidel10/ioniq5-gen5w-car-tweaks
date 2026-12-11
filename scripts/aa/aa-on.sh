@@ -1,0 +1,125 @@
+#!/bin/sh
+# Start the validated AP-mode wireless AA stack on the car.
+# Manual: aa-on.sh   Boot: aa-on.sh --boot (requires /rw_data/aa/boot_aa)
+set -u
+AA=/rw_data/aa
+BIN=$AA/bin
+HTTP=$BIN/aa-http
+LOG=$AA/aa_on.log
+LIB=$AA/liblinux_pure_v5.so
+VBTD=$AA/vbtd.connectable
+RELAY=$AA/aa_relay
+BRIDGE=$AA/aa_spp_bridge_ap
+BOOT=${1:-}
+
+log(){ echo "$(date -u 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
+[ "$BOOT" = "--boot" ] && [ ! -f "$AA/boot_aa" ] && exit 0
+
+[ -x "$HTTP" ] || { log "missing $HTTP"; exit 1; }
+mkdir -p "$BIN"
+
+# --- 1. patched liblinux (persistent; install only if stock and source exists)
+md5=$(md5sum /app/lib/liblinux-head-unit.so 2>/dev/null | cut -d' ' -f1)
+if [ "$md5" != "0b30f9aa55de9a4fe3cbf41e6215cb6f" ]; then
+    if [ -f "$LIB" ]; then
+        log "installing patched liblinux (was $md5)"
+        mount -o remount,rw / 2>/dev/null || true
+        cp -f /app/lib/liblinux-head-unit.so "$AA/liblinux_prev.so" 2>/dev/null || true
+        cp -f "$LIB" /app/lib/liblinux-head-unit.so
+        sync
+        mount -o remount,ro / 2>/dev/null || true
+        kill $(pidof AppProjection) 2>/dev/null || true
+        sleep 2
+    else
+        log "lib not patched and $LIB missing"; exit 1
+    fi
+fi
+
+# --- 2. patched vbtd as a real /tmp/vbtd
+sha=$(sha256sum /tmp/vbtd 2>/dev/null | cut -d' ' -f1)
+if [ "$sha" != "459d9147735a268fb05d225f8e6b4d268985057e553404d9f80cd5bb566e2282" ]; then
+    [ -f "$VBTD" ] || { log "missing $VBTD"; exit 1; }
+    log "installing patched vbtd"
+    cp -f "$VBTD" /tmp/vbtd.new
+    chmod 755 /tmp/vbtd.new
+    chsmack -e App::bluetooth /tmp/vbtd.new 2>/dev/null || true
+    chsmack -a _ /tmp/vbtd.new 2>/dev/null || true
+    rm -f /tmp/vbtd
+    mv -f /tmp/vbtd.new /tmp/vbtd
+    rm -f /run/iap2bt/txlock
+    systemctl restart vbtd.service 2>/dev/null || true
+    sleep 4
+fi
+
+# --- 3. Bluetooth attributes + SPP after vbtd is up
+BUS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /tmp/session_appmgr.env 2>/dev/null | head -1)
+if [ -n "$BUS" ]; then
+    export DBUS_SESSION_BUS_ADDRESS="$BUS"
+    dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
+        /lge1 org.bluez.Adapter.Adapter.v2_0.setConnectableAttribute boolean:true >/dev/null 2>&1
+    dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
+        /lge1 org.bluez.Adapter.Adapter.v2_0.setDiscoverableAttribute boolean:true >/dev/null 2>&1
+    dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call --print-reply \
+        /lge1 org.bluez.Adapter.Adapter.v2_0.ListenSPP \
+        string:"4DE17A00-52CB-11E6-BDF4-0800200C9A66" string:"Android Auto" >> "$LOG" 2>&1
+fi
+
+# --- 4. relay + bridge (fresh relay log for the watchdog)
+/sbin/start-stop-daemon --stop --pidfile "$AA/aa_relay.pid" --retry TERM/1/KILL/1 2>/dev/null || true
+/sbin/start-stop-daemon --stop --pidfile "$AA/bridge.pid" --retry TERM/1/KILL/1 2>/dev/null || true
+rm -f "$AA/aa_relay.pid" "$AA/bridge.pid"
+[ -f /tmp/aa_relay.log ] && mv -f /tmp/aa_relay.log /tmp/aa_relay.log.prev
+/sbin/start-stop-daemon --start --background --make-pidfile \
+    --pidfile "$AA/aa_relay.pid" --exec "$RELAY"
+/sbin/start-stop-daemon --start --background --make-pidfile \
+    --pidfile "$AA/bridge.pid" --exec "$BRIDGE"
+sleep 1
+
+# Wait for the patched core TcpServer before exposing the AP.
+i=0
+while [ $i -lt 60 ]; do
+    (netstat -ltn 2>/dev/null || ss -ltn 2>/dev/null) | grep -q ':5278' && break
+    i=$((i+1)); sleep 1
+done
+log "core5278=$( (netstat -ltn 2>/dev/null || ss -ltn 2>/dev/null) | grep -c ':5278')"
+
+# --- 5. firewall 5277 on the AP subnet
+if [ -x "$BIN/aa-fw-5277.sh" ]; then
+    AA_AP_SUBNET=10.10.0.0/24 "$BIN/aa-fw-5277.sh" on >> "$LOG" 2>&1
+else
+    IPT=/usr/sbin/iptables; [ -x "$IPT" ] || IPT=/sbin/iptables; [ -x "$IPT" ] || IPT=iptables
+    "$IPT" -N AA_RELAY_5277 2>/dev/null || true
+    "$IPT" -C AA_RELAY_5277 -s 10.10.0.0/24 -p tcp --dport 5277 -j ACCEPT 2>/dev/null || \
+        "$IPT" -I AA_RELAY_5277 1 -s 10.10.0.0/24 -p tcp --dport 5277 -j ACCEPT
+    "$IPT" -C INPUT -i wlan0 -j AA_RELAY_5277 2>/dev/null || \
+        "$IPT" -I INPUT 1 -i wlan0 -j AA_RELAY_5277
+fi
+
+# --- 6. AP (the daemon has no wget/curl; we ship aa-http)
+log "starting AP"
+"$HTTP" POST /carplay/start >> "$LOG" 2>&1
+i=0
+while [ $i -lt 30 ]; do
+    ip -4 addr show wlan0 2>/dev/null | grep -q '10.10.0.1' && break
+    i=$((i+1)); sleep 1
+done
+if ! ip -4 addr show wlan0 2>/dev/null | grep -q '10.10.0.1'; then
+    log "AP failed to get 10.10.0.1"
+    "$HTTP" POST /mode?value=client >> "$LOG" 2>&1
+    "$BIN/aa-fw-5277.sh" off >> "$LOG" 2>&1 || true
+    exit 1
+fi
+log "AP up at 10.10.0.1"
+
+# --- 7. one-shot watchdog: no phone accept in 5 min -> client
+(
+    sleep 300
+    if ! grep -q 'accept from' /tmp/aa_relay.log 2>/dev/null; then
+        log "watchdog: no phone accept, returning to client"
+        "$HTTP" POST /mode?value=client >> "$LOG" 2>&1
+        [ -x "$BIN/aa-fw-5277.sh" ] && "$BIN/aa-fw-5277.sh" off >> "$LOG" 2>&1
+    else
+        log "watchdog: phone session seen, keeping AP"
+    fi
+) >/dev/null 2>&1 &
+log "done"

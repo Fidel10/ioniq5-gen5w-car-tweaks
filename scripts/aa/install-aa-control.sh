@@ -20,9 +20,14 @@ fi
 mkdir -p "$AA/bin" "$AA/backup"
 cp -f "$DIR/aa-ap-toggle.sh" "$AA/bin/aa-ap-toggle.sh"
 cp -f "$DIR/aa-boot.sh" "$AA/bin/aa-boot.sh"
-cp -f "$DIR/../usb/pull-all.sh" "$AA/bin/pull-all.sh"
+cp -f "$DIR/aa-on.sh" "$AA/bin/aa-on.sh"
+cp -f "$DIR/aa-off.sh" "$AA/bin/aa-off.sh"
+cp -f "$DIR/aa-status.sh" "$AA/bin/aa-status.sh"
 cp -f "$DIR/aa-fw-5277.sh" "$AA/bin/aa-fw-5277.sh"
-chmod 755 "$AA/bin/aa-ap-toggle.sh" "$AA/bin/aa-boot.sh" "$AA/bin/pull-all.sh" "$AA/bin/aa-fw-5277.sh"
+cp -f "$DIR/../usb/pull-all.sh" "$AA/bin/pull-all.sh"
+[ -f "$DIR/aa-http" ] && cp -f "$DIR/aa-http" "$AA/bin/aa-http"
+chmod 755 "$AA/bin/aa-ap-toggle.sh" "$AA/bin/aa-boot.sh" "$AA/bin/aa-on.sh" "$AA/bin/aa-off.sh" "$AA/bin/aa-status.sh" "$AA/bin/aa-fw-5277.sh" "$AA/bin/pull-all.sh"
+[ -x "$AA/bin/aa-http" ] && chmod 755 "$AA/bin/aa-http"
 
 mount -o remount,rw / 2>/dev/null || true
 cp -f "$DIR/aa-boot.service" "$UNIT"

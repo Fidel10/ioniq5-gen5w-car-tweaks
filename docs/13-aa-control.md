@@ -86,3 +86,23 @@ A automação diária (09:00) consulta: `bRANC9/hkg_SCOURGE`,
 `nickles-lee/hkg_SCOURGE`, `LocalPaperAI/ioniq6-carplay`,
 `rastalr/gen5w-wireless-aa`, `cohaolain/ndg`, `f-io/LIVI`,
 `NecktiedHummingbird/ioniq-5-Reverse-Engineering`, `MurzzZ/gen5w_l-s5w_l`.
+
+## AA on/off/status (AP mode)
+
+Installed helpers in `/rw_data/aa/bin`:
+
+```sh
+aa-on.sh                 # patched lib/vbtd + relay + bridge + 5277 + AP + 5 min watchdog
+aa-on.sh --boot          # same, but only if /rw_data/aa/boot_aa exists
+aa-off.sh                # stop helpers, firewall off, client mode, stock vbtd
+aa-off.sh --restore-lib  # also restore the stock liblinux-head-unit.so
+aa-status.sh             # mode/IP/lib/vbtd/pids/listeners/firewall/marker
+```
+
+`aa-http` is the tiny HTTP client used because the car has no `wget`/`curl`;
+it talks to the wifi daemon on `127.0.0.1:8090` (`POST /carplay/start`,
+`POST /mode?value=client`).
+
+Boot opt-in: `touch /rw_data/aa/boot_aa` and reboot; `aa-boot.service` is
+already enabled and will run `aa-on.sh --boot`. Remove the marker to disable.
+Do not enable it while you need IOT/SSH: AP mode owns `wlan0`.
