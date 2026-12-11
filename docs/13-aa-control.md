@@ -106,3 +106,17 @@ it talks to the wifi daemon on `127.0.0.1:8090` (`POST /carplay/start`,
 The optional watchdog is `AA_WATCHDOG_SECONDS`; manual `aa-on.sh` leaves it at 0, `--boot` uses 300 s and only returns to client if no `accept from` appears. Boot opt-in: `touch /rw_data/aa/boot_aa` and reboot; `aa-boot.service` is
 already enabled and will run `aa-on.sh --boot`. Remove the marker to disable.
 Do not enable it while you need IOT/SSH: AP mode owns `wlan0`.
+
+## Main-menu AA tile
+
+`reference/qml/AaTile.qml` is a 306×249 main-menu tile with a Canvas
+Android-Auto steering-wheel mark and no label. It polls
+`http://127.0.0.1:8090/status`; tapping toggles
+`POST /carplay/start` / `POST /mode?value=client`. It is installed in
+`/app/share/AppHomeScreen/qml_eco3.0/component/AaTile.qml` and inserted into
+the first page of `QHMI_HomeScreenMain_Advanced.qml` at `firstEmptySlot(4)`
+(backup: `/rw_data/tweaks/QHMI_HomeScreenMain_Advanced.before-aatile.qml`).
+
+The tile only toggles AP. For the relay/bridge/patched vbtd to be ready
+without starting AP, `aa-boot.service` runs `aa-on.sh --prep` at boot when
+`/rw_data/aa/boot_aa` exists. The tile then starts AP on demand.
