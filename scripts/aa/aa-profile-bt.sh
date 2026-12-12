@@ -1,8 +1,15 @@
 #!/bin/sh
 # Per-profile Bluetooth + AA authorization for the car's user profiles:
-#   Profile 1 (Paulo)     -> OnePlus 8T (D0:49:7C:A7:0D:CB, serial ef6a57a3) ONLY
-#   Profile 2 (Cláudia)   -> Pixel 8a   (E8:D5:2B:19:EB:8F, serial 41021JEKB21216) ONLY
-#   Profile 0 (Convidado) -> neither phone auto-connects
+#   Profile 1 -> that profile's phone ONLY
+#   Profile 2 -> that profile's phone ONLY
+#   Profile 0 (guest) -> neither personal phone auto-connects
+#
+# The phone mapping lives in /rw_data/aa/profile-bt.conf (not in git):
+#   PAULO_MAC="AA:BB:CC:DD:EE:01"      # profile 1 Bluetooth address
+#   PAULO_SERIAL="SERIAL1"             # profile 1 AA/WPP serial
+#   CLAUDIA_MAC="AA:BB:CC:DD:EE:02"    # profile 2 Bluetooth address
+#   CLAUDIA_SERIAL="SERIAL2"           # profile 2 AA/WPP serial
+# See scripts/aa/profile-bt.conf.sample.
 #
 # Usage:
 #   aa-profile-bt.sh          - check current profile and enforce if changed or wrong phone connected
@@ -13,20 +20,24 @@ AA=/rw_data/aa
 LOG=$AA/profile-bt.log
 STATE=/run/aa_profile_driver_id
 SERIAL_FILE=/run/aa_allowed_serial
+CONF=${AA_PROFILE_BT_CONF:-$AA/profile-bt.conf}
 
-PAULO_MAC="D0:49:7C:A7:0D:CB"
-PAULO_DEV="D0_49_7C_A7_0D_CB"
-PAULO_SERIAL="ef6a57a3"
+PAULO_MAC=""
+PAULO_SERIAL=""
+CLAUDIA_MAC=""
+CLAUDIA_SERIAL=""
+[ -r "$CONF" ] && . "$CONF"
 
-CLAUDIA_MAC="E8:D5:2B:19:EB:8F"
-CLAUDIA_DEV="E8_D5_2B_19_EB_8F"
-CLAUDIA_SERIAL="41021JEKB21216"
+mac_to_dev(){ printf '%s\n' "$1" | tr ':' '_'; }
+PAULO_DEV=$(mac_to_dev "$PAULO_MAC")
+CLAUDIA_DEV=$(mac_to_dev "$CLAUDIA_MAC")
 
 BUS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /tmp/session_appmgr.env 2>/dev/null | head -1)
 [ -n "$BUS" ] || exit 0
 export DBUS_SESSION_BUS_ADDRESS="$BUS"
 
 log(){ echo "$(date -u 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
+write_serial(){ printf '%s\n' "${1:-none}" > "$SERIAL_FILE"; }
 
 get_driver_id(){
     dbus-send --session --print-reply --reply-timeout=1500 \
@@ -86,11 +97,17 @@ set_priority(){ # $1 = first MAC
 drv=$(get_driver_id)
 [ -n "$drv" ] || exit 0
 
+if [ -z "$PAULO_MAC" ] || [ -z "$CLAUDIA_MAC" ]; then
+    [ "${1:-}" = "--status" ] && echo "profile-bt.conf missing/incomplete ($CONF)"
+    log "profile-bt.conf missing/incomplete; nothing enforced"
+    exit 0
+fi
+
 if [ "${1:-}" = "--status" ]; then
-    echo "driver_id=$drv (1=Paulo, 2=Claudia, 0=Convidado)"
+    echo "driver_id=$drv (1=profile A, 2=profile B, 0=guest)"
     echo "allowed_serial=$(cat "$SERIAL_FILE" 2>/dev/null)"
-    echo "OnePlus_8T ($PAULO_MAC): connected=$(is_connected "$PAULO_DEV" && echo yes || echo no) blocked=$(is_blocked "$PAULO_DEV" && echo yes || echo no)"
-    echo "Pixel_8a   ($CLAUDIA_MAC): connected=$(is_connected "$CLAUDIA_DEV" && echo yes || echo no) blocked=$(is_blocked "$CLAUDIA_DEV" && echo yes || echo no)"
+    echo "profile1 ($PAULO_MAC): connected=$(is_connected "$PAULO_DEV" && echo yes || echo no) blocked=$(is_blocked "$PAULO_DEV" && echo yes || echo no)"
+    echo "profile2 ($CLAUDIA_MAC): connected=$(is_connected "$CLAUDIA_DEV" && echo yes || echo no) blocked=$(is_blocked "$CLAUDIA_DEV" && echo yes || echo no)"
     exit 0
 fi
 
@@ -100,30 +117,30 @@ changed=0
 [ "${1:-}" = "--force" ] && changed=1
 
 case "$drv" in
-1) # Paulo -> OnePlus 8T only
-    printf '%s\n' "$PAULO_SERIAL" > "$SERIAL_FILE"
+1) # profile 1 -> its phone only
+    write_serial "$PAULO_SERIAL"
     if [ "$changed" = "1" ] || ! is_blocked "$CLAUDIA_DEV" || is_connected "$CLAUDIA_DEV" || is_blocked "$PAULO_DEV"; then
-        log "enforcing profile 1 (Paulo): allow OnePlus 8T ($PAULO_MAC), block Pixel 8a ($CLAUDIA_MAC) [changed=$changed]"
+        log "enforcing profile 1: allow $PAULO_MAC, block $CLAUDIA_MAC [changed=$changed]"
         block_dev "$CLAUDIA_DEV"
         allow_dev "$PAULO_DEV" "$changed"
         set_priority "$PAULO_MAC"
         printf '%s\n' "$drv" > "$STATE"
     fi
     ;;
-2) # Cláudia -> Pixel 8a only
-    printf '%s\n' "$CLAUDIA_SERIAL" > "$SERIAL_FILE"
+2) # profile 2 -> its phone only
+    write_serial "$CLAUDIA_SERIAL"
     if [ "$changed" = "1" ] || ! is_blocked "$PAULO_DEV" || is_connected "$PAULO_DEV" || is_blocked "$CLAUDIA_DEV"; then
-        log "enforcing profile 2 (Claudia): allow Pixel 8a ($CLAUDIA_MAC), block OnePlus 8T ($PAULO_MAC) [changed=$changed]"
+        log "enforcing profile 2: allow $CLAUDIA_MAC, block $PAULO_MAC [changed=$changed]"
         block_dev "$PAULO_DEV"
         allow_dev "$CLAUDIA_DEV" "$changed"
         set_priority "$CLAUDIA_MAC"
         printf '%s\n' "$drv" > "$STATE"
     fi
     ;;
-0) # Convidado -> block both personal phones
-    printf '%s\n' "none" > "$SERIAL_FILE"
+0) # guest -> block both personal phones
+    write_serial "none"
     if [ "$changed" = "1" ] || ! is_blocked "$PAULO_DEV" || ! is_blocked "$CLAUDIA_DEV" || is_connected "$PAULO_DEV" || is_connected "$CLAUDIA_DEV"; then
-        log "enforcing profile 0 (Convidado): block OnePlus 8T and Pixel 8a [changed=$changed]"
+        log "enforcing guest profile: block $PAULO_MAC and $CLAUDIA_MAC [changed=$changed]"
         block_dev "$PAULO_DEV"
         block_dev "$CLAUDIA_DEV"
         printf '%s\n' "$drv" > "$STATE"

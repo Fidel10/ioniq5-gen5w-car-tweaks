@@ -69,6 +69,7 @@ charging, heater/V2L and the status footer.*
   - [Interior/exterior temperature tile](docs/04-climate.md)
   - [Sensor/state catalogue and what is not available](docs/05-sensors.md)
   - [Android Auto findings: the factory stack is present](docs/06-aa.md)
+  - [Per-profile Bluetooth and AA authorization (Paulo/Cláudia/Convidado)](docs/20-profile-bluetooth.md)
   - [Install, backup and rollback notes](docs/07-install.md)
   - [Prior art: reviews of related Gen5W AA and VM research](docs/08-prior-art.md)
   - [EV routing in Google Maps: what exists and the plan for our car](docs/19-ev-routing.md)

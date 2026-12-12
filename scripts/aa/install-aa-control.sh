@@ -25,8 +25,11 @@ cp -f "$DIR/aa-off.sh" "$AA/bin/aa-off.sh"
 cp -f "$DIR/aa-status.sh" "$AA/bin/aa-status.sh"
 cp -f "$DIR/aa-tile-remove.sh" "$AA/bin/aa-tile-remove.sh"
 cp -f "$DIR/aa-fw-5277.sh" "$AA/bin/aa-fw-5277.sh"
-cp -f "$DIR/aa-watch.sh" "$AA/bin/aa-watch.sh" "$AA/bin/aa-profile-bt.sh"
+cp -f "$DIR/aa-watch.sh" "$AA/bin/aa-watch.sh"
 cp -f "$DIR/aa-profile-bt.sh" "$AA/bin/aa-profile-bt.sh"
+cp -f "$DIR/profile-bt.conf.sample" "$AA/profile-bt.conf.sample"
+[ -f "$AA/profile-bt.conf" ] || \
+    echo "note: create $AA/profile-bt.conf from profile-bt.conf.sample" >&2
 cp -f "$DIR/../usb/pull-all.sh" "$AA/bin/pull-all.sh"
 [ -f "$DIR/aa-http" ] && cp -f "$DIR/aa-http" "$AA/bin/aa-http"
 chmod 755 "$AA/bin/aa-ap-toggle.sh" "$AA/bin/aa-boot.sh" "$AA/bin/aa-on.sh" "$AA/bin/aa-off.sh" "$AA/bin/aa-status.sh" "$AA/bin/aa-tile-remove.sh" "$AA/bin/aa-fw-5277.sh" "$AA/bin/aa-watch.sh" "$AA/bin/aa-profile-bt.sh" "$AA/bin/pull-all.sh"

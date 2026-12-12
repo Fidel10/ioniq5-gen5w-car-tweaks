@@ -1,0 +1,18 @@
+# Per-profile Bluetooth / Android Auto authorization.
+#
+# Copy this file to /rw_data/aa/profile-bt.conf and replace the placeholders
+# with your own phones. Do NOT commit the real file: Bluetooth addresses and
+# WPP serials are personal data.
+#
+# Profile IDs come from the car's UserProfileManager. On a Gen5W with three
+# profiles they are 0 (guest), 1 and 2. Use each phone's Bluetooth address as
+# shown in the head-unit device list, and its Android Auto/WPP serial (visible
+# in /rw_data/aa/aa_spp.log as the WifiVersionResponse payload).
+#
+# Profile 1
+PAULO_MAC="AA:BB:CC:DD:EE:01"
+PAULO_SERIAL="SERIAL1"
+#
+# Profile 2
+CLAUDIA_MAC="AA:BB:CC:DD:EE:02"
+CLAUDIA_SERIAL="SERIAL2"
