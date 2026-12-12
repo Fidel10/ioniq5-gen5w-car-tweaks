@@ -173,7 +173,7 @@ contributors. The upstream project, its packages, runbooks and tests made
 this possible. See [`NOTICE`](NOTICE) and [`FORK.md`](FORK.md).
 
 The VM/security research of
-[NecktiedHummingbird/ioniq-5-Reverse-Engineering](https://github.com/NecktiedHummingbird/ioniq-5-Reverse-Engineering)
+[JaredReabow/ioniq-5-Reverse-Engineering](https://github.com/JaredReabow/ioniq-5-Reverse-Engineering)
 and the Gen5W AA notes of
 [MurzzZ/gen5w_l-s5w_l](https://github.com/MurzzZ/gen5w_l-s5w_l) were used as
 prior art; see [`docs/06-aa.md`](docs/06-aa.md) and

@@ -1,7 +1,13 @@
 # Prior art: reviews of related Gen5W research
 
 Repository:
-[NecktiedHummingbird/ioniq-5-Reverse-Engineering](https://github.com/NecktiedHummingbird/ioniq-5-Reverse-Engineering)
+[JaredReabow/ioniq-5-Reverse-Engineering](https://github.com/JaredReabow/ioniq-5-Reverse-Engineering)
+
+> Update 2026-12-12: the repository is **JaredReabow/ioniq-5-Reverse-Engineering**
+> (upstream, 16 stars); `NecktiedHummingbird/...` is an older **fork** (Oct 28,
+> last push Nov 3). The review below was made against the fork; upstream now has
+> Nov 16 commits (a bRANC9 PR and a public-history privacy rewrite), so refresh
+> the review against upstream before relying on it.
 
 The first review covers what `ioniq-5-Reverse-Engineering` added to the
 work documented here; the second covers `MurzzZ/gen5w_l-s5w_l`. No code was

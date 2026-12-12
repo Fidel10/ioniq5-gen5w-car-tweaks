@@ -23,7 +23,7 @@ secret; change it on your unit.)
 Prior art and related research:
 
   IONIQ 5 (LG Gen5W) infotainment research
-  https://github.com/NecktiedHummingbird/ioniq-5-Reverse-Engineering
+  https://github.com/JaredReabow/ioniq-5-Reverse-Engineering
 
 That project's QEMU/VM and security research was used as prior art,
 especially for the VM and micom/Bluetooth findings. Its public release
