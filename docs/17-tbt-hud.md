@@ -66,3 +66,47 @@ com atribuição, mas não copiar sem verificar compatibilidade AGPL/GPL.
 - Coexistência com a `liblinux` patchada do rastalr não está testada; o NDG
   avisa para não misturar com o injetor do receiver.
 - Não há 360 camera no nosso carro; o risco de câmara preta não se aplica.
+
+## Update 2026-12-12 — the missing HUD filter exists
+
+LocalPaperAI commit `a6653606` adds **`libhudshim.so`** (VM-verified):
+
+- It wraps `write()` inside **`micommanager_userspace`** and drops the built-in
+  AppNavi's cluster/HUD frames while `/run/om_hud_own` is fresh (< 3 s).
+- It is loaded by a temporary bind mount over `libdlt.so.2.17.0`; the shim
+  then forwards everything except the nav IDs:
+  - 3Gen (IONIQ 5/6/EV6): `0x4CC`, `0x4E8`, `0x63E`, `0x640`, `0x641`,
+    `0x642`, TP `0x6E7`, `0x680`, `0x681`;
+  - 2D/Inster: `0x115`, `0x123`, `0x1E7`, TP `0x49B`.
+- `hud.rs` touches `/run/om_hud_own` every second while guiding; our AA
+  follower can do the same, so the filter is **independent of CarPlay**.
+- Template `hudshim_up` checks hashes of the DLT and shim, stages the shim,
+  bind-mounts it, and restarts `micommanager_userspace` only if it does not
+  map in 15 s.
+
+NDG PR #1 (`b691ed3`, merged `1b32be7`): fixes the 3D-High
+`0x115 -> 0x4CC` translation in `CANService to3g()` (LocalPaperAI
+contribution; tests added). So the 3D-High frame path is now corrected, even
+though it remains theory on a 3D-High car.
+
+NDG PR #2 (`9092ee2`, merged `1c09ae2`): accepts the **260319** hashes in
+the AA in-process hooks (`AppProjection`, `liblinux`, `libreceiver`, `vbtd`);
+260128 remains supported. Our car is 260128; **do not update to 260319** until
+the rastalr lib patch is rebuilt/validated there. NDG's hooks are 73/73
+byte-guard identical, but not yet phone-tested on 260319.
+
+### Revised HUD plan
+
+1. Demo HUD parked: bind `libhudshim.so` into `micommanager_userspace`, write a
+   static 3D-High demo to `/dev/ttyS1`, touch `/run/om_hud_own`, then clear.
+   This validates HUD + filter without AA.
+2. Extract AA nav data (NDG `aa_nav.so` + parser). Our **patched liblinux**
+   makes NDG's hash gate refuse; either verify the landmarks with the patched
+   lib and relax only that gate, or run the extractor in a stock-lib session.
+3. Write the 3D-High frames from the AA record to `/dev/ttyS1` while touching
+   the own flag; use `hud.rs` formats (far/near, LE distances, TP 0x6E7).
+4. Drive test, then revert filter + clear frames.
+
+The HUD path no longer depends on CANService/allowlist; it uses the same
+MICOM UART as the factory nav, with the LocalPaperAI filter suppressing the
+factory nav frames.
