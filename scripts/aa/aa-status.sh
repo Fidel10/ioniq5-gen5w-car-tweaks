@@ -9,4 +9,8 @@ echo "relay: $(cat $AA/aa_relay.pid 2>/dev/null)  bridge: $(cat $AA/bridge.pid 2
 echo "listen: $( (netstat -ltn 2>/dev/null || ss -ltn 2>/dev/null) | grep -E ':5277|:5278' | tr '\n' ' ')"
 echo "fw5277: $(iptables -S AA_RELAY_5277 2>/dev/null | grep -c 'dport 5277')"
 echo "marker: $([ -f $AA/boot_aa ] && echo yes || echo no)"
+if [ -x "$AA/bin/aa-profile-bt.sh" ]; then
+    echo "profile:"
+    "$AA/bin/aa-profile-bt.sh" --status 2>/dev/null | sed 's/^/  /'
+fi
 echo "logs: $AA/aa_on.log $AA/aa_off.log /tmp/aa_relay.log"
