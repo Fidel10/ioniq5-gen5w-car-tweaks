@@ -39,3 +39,13 @@ necessário. Para voltar a usar, recuperar o ficheiro do histórico do repo.
 
 Marker `pull_all` no stick → `scripts/usb/pull-all.sh` cria um tar por
 partição em `pull-all-out/` (read-only, exclui media/mapas).
+
+## Applied 2026-12-12
+
+- `/rw_data/aa/boot_aa` present; `aa-boot.service` enabled; `aa-boot.sh` now
+  runs `aa-on.sh --boot` (AP on boot, watchdog 0). The car was left in client
+  mode; the AP will start on the next boot. To return to IOT, use the UI
+  “Desligar AP” or `aa-off.sh`.
+- The AA menu tile was removed and the QML restored; 0 `AaTile` references.
+- The HUD test shim is installed as a runtime bind mount (transparent when
+  `/run/om_hud_own` is absent); it resets on reboot.

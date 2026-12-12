@@ -110,3 +110,24 @@ byte-guard identical, but not yet phone-tested on 260319.
 The HUD path no longer depends on CANService/allowlist; it uses the same
 MICOM UART as the factory nav, with the LocalPaperAI filter suppressing the
 factory nav frames.
+
+## Test 2026-12-12 — cluster yes, HUD no
+
+With the car parked (0 km/h), writing 3D-High frames to `/dev/ttyS1`:
+
+- **Cluster reacted**: destination name `HUD DEMO`, checkered flag and ETA
+  `12:30` appeared; the top status row showed the navigation icons. This
+  validates the 3D-High frame format and the MICOM UART path.
+- **HUD did not show TBT**: it kept only the speed-limit sign (HUD is on).
+  Repeating with `0x63E`/`0x640`/`0x4E8` and a route-start/active/far/near
+  sequence changed nothing on the HUD.
+- Installed LocalPaperAI's **`libhudshim.so`** (built for glibc 2.25) over
+  `libdlt.so.2.17.0` in `micommanager_userspace` (pid 12300); real libdlt copy
+  at `/rw_data/om/mm/libdlt.real.so`, shim at
+  `/rw_data/om/mm/libhudshim.so`. With `/run/om_hud_own` fresh the shim
+  filters AppNavi frames; the HUD still showed only the speed limit. Shim is
+  transparent when the flag is absent; the bind mount resets on reboot.
+- Conclusion: the cluster path is solved; the HUD needs a **different frame,
+  display state or HUD-specific navigation content**. Next: compare the OEM
+  nav's HUD frames while it guides, check the HUD navigation setting, and look
+  for HUD-only IDs (e.g. 0x1E6/0x244) or a different route-state sequence.
