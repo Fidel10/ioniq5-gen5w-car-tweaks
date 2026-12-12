@@ -7,7 +7,7 @@ Description=AA wireless bootstrap (opt-in: /rw_data/aa/boot_aa)
 # which systemd breaks by deleting aa-boot.service/start at boot!
 After=multi-user.target Dbuslaunch.service ApplicationLauncher.service vbtd.service wifi-daemon.service
 Wants=vbtd.service wifi-daemon.service
-ConditionPathExists=/rw_data/aa/boot_aa
+RequiresMountsFor=/rw_data
 
 [Service]
 Type=oneshot
