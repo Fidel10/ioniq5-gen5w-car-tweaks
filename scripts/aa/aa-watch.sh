@@ -57,6 +57,10 @@ while :; do
         snapshot "$reason"
         last_app=$app; last_relay=$relay; last_bridge=$bridge
     fi
+    # every 4 s: enforce per-profile Bluetooth device authorization (Paulo=1, Claudia=2, Convidado=0)
+    if [ $((tick % 2)) -eq 0 ] && [ -x "$AA/bin/aa-profile-bt.sh" ]; then
+        "$AA/bin/aa-profile-bt.sh" >/dev/null 2>&1 || true
+    fi
     # every 30 s: rolling relay history (session drops without a process restart)
     if [ $((tick % 15)) -eq 0 ]; then
         {
