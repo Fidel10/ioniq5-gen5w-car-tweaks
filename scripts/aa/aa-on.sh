@@ -101,10 +101,8 @@ sleep 1
 (
     echo $$ > "$AA/keepalive.pid"
     last_vbtd=$(pidof vbtd 2>/dev/null | awk '{print $1}')
-    ticks=0
     while :; do
         sleep 5
-        ticks=$((ticks+1))
         BUS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /tmp/session_appmgr.env 2>/dev/null | head -1)
         [ -n "$BUS" ] && export DBUS_SESSION_BUS_ADDRESS="$BUS"
         cur_vbtd=$(pidof vbtd 2>/dev/null | awk '{print $1}')
@@ -125,14 +123,6 @@ sleep 1
             /sbin/start-stop-daemon --start --background --make-pidfile \
                 --pidfile "$AA/bridge.pid" --exec "$BRIDGE"
         fi
-        # Re-assert ListenSPP at T+15s and T+30s after start in case BSA settled late on cold boot.
-        if [ "$ticks" -eq 3 ] || [ "$ticks" -eq 6 ]; then
-            dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
-                /lge1 org.bluez.Adapter.Adapter.v2_0.ListenSPP \
-                string:"4DE17A00-52CB-11E6-BDF4-0800200C9A66" string:"Android Auto" >/dev/null 2>&1
-        fi
-        dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
-            /lge1 org.bluez.Adapter.Adapter.v2_0.setConnectableAttribute boolean:true >/dev/null 2>&1
     done
 ) >/dev/null 2>&1 &
 
