@@ -131,3 +131,39 @@ With the car parked (0 km/h), writing 3D-High frames to `/dev/ttyS1`:
   display state or HUD-specific navigation content**. Next: compare the OEM
   nav's HUD frames while it guides, check the HUD navigation setting, and look
   for HUD-only IDs (e.g. 0x1E6/0x244) or a different route-state sequence.
+
+## Root cause of "cluster yes, HUD no" (found 2026-12-12)
+
+Comparing our `scripts/aa/hud_demo.c` against LocalPaperAI's `hud.rs` and
+`JacobPantuso/numen-docs` (`docs/cluster-and-hud.md`) reveals why the cluster
+rendered `HUD DEMO` while the windshield HUD showed nothing:
+
+1. **The windshield HUD ignores `0x4CC`'s cluster arrow.** As `numen-docs`
+   states: *"The HUD ignores the cluster arrow and displays nothing without an
+   `F2` message"*, and takes its turn distance from **`0x63E` only**.
+2. **Missing `F2` maneuver list on `0x6E7`:** our first `hud_demo.c` only sent
+   `F4 00` (destination name) on ISO-TP `0x6E7`. It never sent:
+   - `F0 <UTF-16LE street> 00 00` (street name),
+   - `F2 00 00` (`BLANK_LIST`), followed **≥ 300 ms later** (`TP_GAP`) by
+   - `F2 <count> <code1> <code2> <code3> <UTF-16LE street> 00 00 00`
+     (`text_list`, where `code1..3` are the HUD maneuver codes such as `0x43`
+     right, `0x46` left, `0x71` destination).
+3. **ISO-TP pacing (`TP_GAP = 300 ms`):** MICOM performs the ISO-TP
+   segmentation on CAN itself; sending two `0x6E7` ISO-TP messages back-to-back
+   without a ~300 ms gap garbles or drops the second one. Also, text/list
+   ISO-TP messages must be sent **on change**, not spammed every second.
+4. **Why NDG's stock `CANService` only drives the cluster:** `ndg_cantx.c`
+   translates `0x115 -> 0x4CC`, `0x123 -> 0x640`, `0x1E7 -> 0x4E8`, and
+   `0x49B -> 0x6E7` (`F0`/`F4 00` only — its `tp_ok()` rejects `0xF2`), and
+   never sends `0x63E` or `F2`. So NDG's `aa_nav.so` + stock `CANService` gives
+   **cluster** TBT on 3D-High; adding `0x63E` + `F2` on `0x6E7` (as in
+   `hud.rs`) is what lights up the **windshield HUD**.
+5. **No `libhudshim.so` / no `micommanager` restart needed:** LocalPaperAI
+   disabled `libhudshim.so` by default (`f3dd1ff2`) because restarting
+   `micommanager_userspace` triggers a systemd `Requires=` cascade (which is
+   what broke the rear camera until a cold shutdown). Re-sending `0x4CC` and
+   `0x4E8` every 200 ms (`REFRESH_FAST`) is safe and requires no shim.
+
+`scripts/aa/hud_demo.c` is now updated with `F0`, `BLANK_LIST` + `F2`, 300 ms
+ISO-TP pacing, `0x63E` turn distances, `F1` lane guidance (`0x680`/`0x681`),
+and a full clear sequence, with zero dependency on `libhudshim.so`.
