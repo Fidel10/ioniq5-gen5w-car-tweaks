@@ -15,8 +15,19 @@ BOOT=${1:-}
 log(){ echo "$(date -u 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
 [ "$BOOT" = "--boot" ] && [ ! -f "$AA/boot_aa" ] && exit 0
 
+log "aa-on start (arg=${BOOT:-manual})"
 [ -x "$HTTP" ] || { log "missing $HTTP"; exit 1; }
 mkdir -p "$BIN"
+
+# --- 0. Wait for session bus env and vbtd at boot
+i=0
+while [ $i -lt 45 ]; do
+    [ -s /tmp/session_appmgr.env ] && pidof vbtd >/dev/null 2>&1 && break
+    i=$((i+1)); sleep 1
+done
+
+# Prime Broadcom CLM country early so 5 GHz AP bring-up works on cold boot.
+command -v wl >/dev/null 2>&1 && wl -i wlan0 country AZ 2>/dev/null || true
 
 # --- 1. patched liblinux (persistent; install only if stock and source exists)
 md5=$(md5sum /app/lib/liblinux-head-unit.so 2>/dev/null | cut -d' ' -f1)
@@ -48,15 +59,22 @@ if [ "$sha" != "459d9147735a268fb05d225f8e6b4d268985057e553404d9f80cd5bb566e2282
     mv -f /tmp/vbtd.new /tmp/vbtd
     rm -f /run/iap2bt/txlock
     systemctl restart vbtd.service 2>/dev/null || true
-    sleep 4
 fi
 
-# --- 3. Bluetooth attributes + SPP after vbtd is up
+# --- 3. Wait for vbtd D-Bus adapter to finish cold-boot patchram load, then register SPP
 BUS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /tmp/session_appmgr.env 2>/dev/null | head -1)
 if [ -n "$BUS" ]; then
     export DBUS_SESSION_BUS_ADDRESS="$BUS"
-    dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
-        /lge1 org.bluez.Adapter.Adapter.v2_0.setConnectableAttribute boolean:true >/dev/null 2>&1
+    i=0
+    while [ $i -lt 45 ]; do
+        if dbus-send --session --print-reply --reply-timeout=1500 \
+            --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
+            /lge1 org.bluez.Adapter.Adapter.v2_0.setConnectableAttribute boolean:true >/dev/null 2>&1; then
+            break
+        fi
+        i=$((i+1)); sleep 1
+    done
+    log "vbtd dbus ready after ${i}s"
     dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
         /lge1 org.bluez.Adapter.Adapter.v2_0.setDiscoverableAttribute boolean:true >/dev/null 2>&1
     dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call --print-reply \
@@ -64,16 +82,59 @@ if [ -n "$BUS" ]; then
         string:"4DE17A00-52CB-11E6-BDF4-0800200C9A66" string:"Android Auto" >> "$LOG" 2>&1
 fi
 
-# --- 4. relay + bridge (fresh relay log for the watchdog)
+# --- 4. relay + bridge + keepalive (fresh relay log for the watchdog)
+if [ -f "$AA/keepalive.pid" ]; then
+    kill "$(cat "$AA/keepalive.pid" 2>/dev/null)" 2>/dev/null || true
+    rm -f "$AA/keepalive.pid"
+fi
 /sbin/start-stop-daemon --stop --pidfile "$AA/aa_relay.pid" --retry TERM/1/KILL/1 2>/dev/null || true
 /sbin/start-stop-daemon --stop --pidfile "$AA/bridge.pid" --retry TERM/1/KILL/1 2>/dev/null || true
-rm -f "$AA/aa_relay.pid" "$AA/bridge.pid"
+rm -f "$AA/aa_relay.pid" "$AA/bridge.pid" /run/iap2bt/txlock
 [ -f /tmp/aa_relay.log ] && mv -f /tmp/aa_relay.log /tmp/aa_relay.log.prev
 /sbin/start-stop-daemon --start --background --make-pidfile \
     --pidfile "$AA/aa_relay.pid" --exec "$RELAY"
 /sbin/start-stop-daemon --start --background --make-pidfile \
     --pidfile "$AA/bridge.pid" --exec "$BRIDGE"
 sleep 1
+
+# Keepalive: re-register ListenSPP and restart bridge if vbtd restarts or finished init late.
+(
+    echo $$ > "$AA/keepalive.pid"
+    last_vbtd=$(pidof vbtd 2>/dev/null | awk '{print $1}')
+    ticks=0
+    while :; do
+        sleep 5
+        ticks=$((ticks+1))
+        BUS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /tmp/session_appmgr.env 2>/dev/null | head -1)
+        [ -n "$BUS" ] && export DBUS_SESSION_BUS_ADDRESS="$BUS"
+        cur_vbtd=$(pidof vbtd 2>/dev/null | awk '{print $1}')
+        if [ -n "$cur_vbtd" ] && [ "$cur_vbtd" != "$last_vbtd" ]; then
+            log "keepalive: vbtd pid changed ($last_vbtd -> $cur_vbtd), restarting bridge + ListenSPP"
+            /sbin/start-stop-daemon --stop --pidfile "$AA/bridge.pid" --retry TERM/1/KILL/1 2>/dev/null || true
+            rm -f "$AA/bridge.pid" /run/iap2bt/txlock
+            /sbin/start-stop-daemon --start --background --make-pidfile \
+                --pidfile "$AA/bridge.pid" --exec "$BRIDGE"
+            sleep 2
+            dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call --print-reply \
+                /lge1 org.bluez.Adapter.Adapter.v2_0.ListenSPP \
+                string:"4DE17A00-52CB-11E6-BDF4-0800200C9A66" string:"Android Auto" >> "$LOG" 2>&1
+            last_vbtd="$cur_vbtd"
+        elif ! pidof aa_spp_bridge_ap >/dev/null 2>&1; then
+            log "keepalive: bridge missing, restarting"
+            rm -f "$AA/bridge.pid" /run/iap2bt/txlock
+            /sbin/start-stop-daemon --start --background --make-pidfile \
+                --pidfile "$AA/bridge.pid" --exec "$BRIDGE"
+        fi
+        # Re-assert ListenSPP at T+15s and T+30s after start in case BSA settled late on cold boot.
+        if [ "$ticks" -eq 3 ] || [ "$ticks" -eq 6 ]; then
+            dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
+                /lge1 org.bluez.Adapter.Adapter.v2_0.ListenSPP \
+                string:"4DE17A00-52CB-11E6-BDF4-0800200C9A66" string:"Android Auto" >/dev/null 2>&1
+        fi
+        dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
+            /lge1 org.bluez.Adapter.Adapter.v2_0.setConnectableAttribute boolean:true >/dev/null 2>&1
+    done
+) >/dev/null 2>&1 &
 
 # Wait for the patched core TcpServer before exposing the AP.
 i=0
@@ -84,19 +145,22 @@ done
 log "core5278=$( (netstat -ltn 2>/dev/null || ss -ltn 2>/dev/null) | grep -c ':5278')"
 
 # --- 5. firewall 5277 on the AP subnet
-if [ -x "$BIN/aa-fw-5277.sh" ]; then
-    AA_AP_SUBNET=10.10.0.0/24 "$BIN/aa-fw-5277.sh" on >> "$LOG" 2>&1
-else
-    IPT=/usr/sbin/iptables; [ -x "$IPT" ] || IPT=/sbin/iptables; [ -x "$IPT" ] || IPT=iptables
-    "$IPT" -N AA_RELAY_5277 2>/dev/null || true
-    "$IPT" -C AA_RELAY_5277 -s 10.10.0.0/24 -p tcp --dport 5277 -j ACCEPT 2>/dev/null || \
-        "$IPT" -I AA_RELAY_5277 1 -s 10.10.0.0/24 -p tcp --dport 5277 -j ACCEPT
-    "$IPT" -C INPUT -i wlan0 -j AA_RELAY_5277 2>/dev/null || \
-        "$IPT" -I INPUT 1 -i wlan0 -j AA_RELAY_5277
-fi
+fw_on() {
+    if [ -x "$BIN/aa-fw-5277.sh" ]; then
+        AA_AP_SUBNET=10.10.0.0/24 "$BIN/aa-fw-5277.sh" on >> "$LOG" 2>&1
+    else
+        IPT=/usr/sbin/iptables; [ -x "$IPT" ] || IPT=/sbin/iptables; [ -x "$IPT" ] || IPT=iptables
+        "$IPT" -N AA_RELAY_5277 2>/dev/null || true
+        "$IPT" -C AA_RELAY_5277 -s 10.10.0.0/24 -p tcp --dport 5277 -j ACCEPT 2>/dev/null || \
+            "$IPT" -I AA_RELAY_5277 1 -s 10.10.0.0/24 -p tcp --dport 5277 -j ACCEPT
+        "$IPT" -C INPUT -i wlan0 -j AA_RELAY_5277 2>/dev/null || \
+            "$IPT" -I INPUT 1 -i wlan0 -j AA_RELAY_5277
+    fi
+}
+fw_on
 
 if [ "$BOOT" = "--prep" ]; then
-    log "prep done (relay/bridge/firewall ready; AP left to the tile)"
+    log "prep done (relay/bridge/keepalive/firewall ready; AP left to the caller)"
     exit 0
 fi
 
@@ -108,11 +172,16 @@ while [ $i -lt 60 ]; do
 done
 log "starting AP"
 
-"$HTTP" POST /carplay/start >> "$LOG" 2>&1
-i=0
-while [ $i -lt 30 ]; do
+for attempt in 1 2; do
+    "$HTTP" POST /carplay/start >> "$LOG" 2>&1
+    i=0
+    while [ $i -lt 30 ]; do
+        ip -4 addr show wlan0 2>/dev/null | grep -q '10.10.0.1' && break
+        i=$((i+1)); sleep 1
+    done
     ip -4 addr show wlan0 2>/dev/null | grep -q '10.10.0.1' && break
-    i=$((i+1)); sleep 1
+    log "AP attempt $attempt did not reach 10.10.0.1; retrying"
+    sleep 2
 done
 if ! ip -4 addr show wlan0 2>/dev/null | grep -q '10.10.0.1'; then
     log "AP failed to get 10.10.0.1"
@@ -120,6 +189,7 @@ if ! ip -4 addr show wlan0 2>/dev/null | grep -q '10.10.0.1'; then
     "$BIN/aa-fw-5277.sh" off >> "$LOG" 2>&1 || true
     exit 1
 fi
+fw_on
 log "AP up at 10.10.0.1"
 
 # --- 7. optional watchdog: only if no phone accept (never drops a live session)
@@ -138,6 +208,6 @@ if [ "$WATCH" -gt 0 ]; then
     ) >/dev/null 2>&1 &
     log "watchdog ${WATCH}s armed"
 else
-    log "watchdog disabled (manual run)"
+    log "watchdog disabled"
 fi
 log "done"

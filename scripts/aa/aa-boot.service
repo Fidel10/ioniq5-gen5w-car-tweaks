@@ -1,12 +1,19 @@
 [Unit]
 Description=AA wireless bootstrap (opt-in: /rw_data/aa/boot_aa)
-After=vbtd.service wifi-daemon.service
-Wants=vbtd.service
+# CRITICAL: wifi-daemon.service has After=multi-user.target.
+# Without After=multi-user.target here, WantedBy=multi-user.target adds an
+# implicit Before=multi-user.target and creates a 3-node systemd ordering
+# cycle (multi-user.target -> wifi-daemon -> aa-boot -> multi-user.target),
+# which systemd breaks by deleting aa-boot.service/start at boot!
+After=multi-user.target Dbuslaunch.service ApplicationLauncher.service vbtd.service wifi-daemon.service
+Wants=vbtd.service wifi-daemon.service
+ConditionPathExists=/rw_data/aa/boot_aa
 
 [Service]
 Type=oneshot
-ExecStart=/rw_data/aa/bin/aa-boot.sh
-RemainAfterExit=no
+Environment=PATH=/bin:/sbin:/usr/bin:/usr/sbin
+ExecStart=/bin/sh /rw_data/aa/bin/aa-boot.sh
+RemainAfterExit=yes
 
 [Install]
 WantedBy=multi-user.target

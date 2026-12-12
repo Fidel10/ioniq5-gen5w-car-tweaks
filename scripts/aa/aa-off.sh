@@ -10,6 +10,10 @@ LOG=$AA/aa_off.log
 log(){ echo "$(date -u 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
 
 [ -x "$HTTP" ] && "$HTTP" POST /mode?value=client >> "$LOG" 2>&1
+if [ -f "$AA/keepalive.pid" ]; then
+    kill "$(cat "$AA/keepalive.pid" 2>/dev/null)" 2>/dev/null || true
+    rm -f "$AA/keepalive.pid"
+fi
 /sbin/start-stop-daemon --stop --pidfile "$AA/aa_relay.pid" --retry TERM/1/KILL/1 2>/dev/null || true
 /sbin/start-stop-daemon --stop --pidfile "$AA/bridge.pid" --retry TERM/1/KILL/1 2>/dev/null || true
 rm -f "$AA/aa_relay.pid" "$AA/bridge.pid"
