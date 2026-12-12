@@ -164,6 +164,39 @@ if [ "$BOOT" = "--prep" ]; then
     exit 0
 fi
 
+# --- 5b. EV model (opt-in /rw_data/aa/boot_ev)
+if [ -f "$AA/boot_ev" ] && [ -x "$AA/ev/ndg_inject" ] && [ -f "$AA/ev/ev_aa_model.so" ]; then
+    i=0
+    while [ $i -lt 60 ]; do
+        P=$(pidof AppProjection 2>/dev/null | awk '{print $1}')
+        [ -n "$P" ] && break
+        i=$((i+1)); sleep 1
+    done
+    P=$(pidof AppProjection 2>/dev/null | awk '{print $1}')
+    if [ -n "$P" ] && ! grep -q ev_aa_model "/proc/$P/maps" 2>/dev/null; then
+        SOC=$(grep -o '"soc_pct":[0-9.]*' /rw_data/battery/status.json 2>/dev/null | head -1 | cut -d: -f2 | cut -d. -f1)
+        [ -n "$SOC" ] || SOC=50
+        BUS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /tmp/session_appmgr.env 2>/dev/null | head -1)
+        cat > /tmp/ev_aa_model.conf <<EOF
+EV_AA_CAPACITY_WH=67000
+EV_AA_SOC=$SOC
+EV_AA_CURVE=0
+EV_AA_FUEL_FIX=1
+EV_AA_CONNECTORS=2,5
+EV_AA_AUTOARM=1
+EV_AA_DBUS_SEND=/usr/bin/dbus-send
+EV_AA_DBUS_ADDR=$BUS
+EOF
+        log "ev: injecting into pid=$P soc=$SOC"
+        "$AA/ev/ndg_inject" "$P" "$AA/ev/ev_aa_model.so" >> "$LOG" 2>&1
+        sleep 1
+    fi
+    if [ -x "$AA/bin/ev-soc-follow.sh" ]; then
+        setsid "$AA/bin/ev-soc-follow.sh" </dev/null >/dev/null 2>&1 &
+        log "ev: soc follower started"
+    fi
+fi
+
 # --- 6. AP (the daemon has no wget/curl; we ship aa-http)
 i=0
 while [ $i -lt 60 ]; do

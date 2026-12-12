@@ -14,6 +14,10 @@ if [ -f "$AA/keepalive.pid" ]; then
     kill "$(cat "$AA/keepalive.pid" 2>/dev/null)" 2>/dev/null || true
     rm -f "$AA/keepalive.pid"
 fi
+if [ -f "$AA/ev-soc.pid" ]; then
+    kill "$(cat "$AA/ev-soc.pid" 2>/dev/null)" 2>/dev/null || true
+    rm -f "$AA/ev-soc.pid"
+fi
 /sbin/start-stop-daemon --stop --pidfile "$AA/aa_relay.pid" --retry TERM/1/KILL/1 2>/dev/null || true
 /sbin/start-stop-daemon --stop --pidfile "$AA/bridge.pid" --retry TERM/1/KILL/1 2>/dev/null || true
 rm -f "$AA/aa_relay.pid" "$AA/bridge.pid"
