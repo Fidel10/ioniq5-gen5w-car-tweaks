@@ -221,3 +221,41 @@ found, but it is a **tiny constrained voice co-pilot**, not a general agent:
   and our car must stay on 260128 until the rastalr lib is rebuilt there.
 - rastalr added camera-safe restart/4010 ownership notes and AP-side TCP 5277
   guidance; relevant to our AA boot hardening.
+
+## 2026-12-12 later check (repo refresh)
+
+- **LocalPaperAI/addioCable-HyundaiCarplay** (the renamed `ioniq6-carplay`):
+  `981c7fa1` fixes default 12.3-inch display scaling, walk-away reconnect and
+  wired CarPlay coexistence; `9b9ae8d6` hardens the bridge, C shims, FIFO
+  queues and USB deploy/install safety. `libhudshim` remains disabled by
+  default; not an AA implementation.
+- **rastalr/gen5w-wireless-aa**: `657627a7` documents wifi1b 1 MiB
+  copytruncate log rotation, the ARP fallback for `ap_clients`, the AP-side
+  TCP 5277 rule, and the client-mode restart hazard (a remote
+  `systemctl restart wifi1b-daemon` took ~5 minutes to reassociate; activate
+  by reboot or from AP mode). `baabaf7c` records the camera-safe path: a
+  targeted `AppProjection` restart (app ID 110) did not black the 360 camera,
+  while a stock `ApplicationLauncher` restart did; factory surface 4010 is the
+  playerengine identity, not a camera ID.
+- **cohaolain/ndg**: `09a4b430` adds an early single-instance lock because a
+  plug burst can exec `payload.sh` several times (issue #3, usb2root launcher;
+  ~9 concurrent runs). `b13b3e99` makes CAN recording a standard receive-only
+  tool, on by default, with a free-space pause floor and a bounded wait for the
+  head-unit clock before naming the session. Neither is HUD TBT.
+- **Open-HMG/projection-ev-routing**: PR #57 (open, 2026-12-11) changes the
+  EV mod's `SensorSource.shutdown` hook to be found by name on HMG-API 2.0
+  too; on 2.0 the declared-point branch was refused, so senders ran until the
+  session ended. PR #53 merged the shared AA/CarPlay EV model (off-car only);
+  PR #52 (open) fixes the KitKat `IBCMListener` descriptor and `out byte[]`
+  callbacks. Relevant to EV models in general; our NDG C shim is independent
+  and already logs/cleans up at `SensorSource` destruction.
+- **LocalPaperAI/hey-ioniq**: v0.2 adds Goldmont SSSE3/SSE4.1 SIMD kernels,
+  LFM2.5-350M with zero GBNF and warm Whisper Q4_0; still a constrained
+  offline voice co-pilot, not a general agent.
+- **nickles-lee/hkg_SCOURGE**: only VM documentation commits (2026-12-08); no
+  new AA/payload code. **JaredReabow/ioniq-5-Reverse-Engineering**: unchanged
+  since the 2026-11-16 privacy rewrite + bRANC9 PR merge.
+  **willemcvu/egmp-aa-ev-feat**: unchanged since 2026-10-29.
+  **f-io/LIVI** and **MurzzZ/gen5w_l-s5w_l**: dependency/firmware and initial
+  documentation commits, not relevant to our current AA/HUD/EV work.
+

@@ -77,6 +77,19 @@ SoC, charging stops and (where possible) charge-time estimates.
 5. Preconditioning from Maps is a separate CAN-TX feature; do not enable it
    in the same first test.
 
+## 2026-12-12 updates
+
+- Open-HMG/projection-ev-routing PR #57 (open) moves the
+  `SensorSource.shutdown` hook back to lookup by name/shape on HMG-API 2.0:
+  on 2.0 the declared-point branch was refused, so the EV senders only stopped
+  at session end. Our NDG C shim already handles `SensorSource` destruction
+  and logs “session ended; sent N model(s); sender idle”.
+- PR #53 merged the shared AA/CarPlay EV model (one model, learned capacity,
+  charge curve, relay state) but is explicitly **off-car** so far.
+- PR #52 (open) fixes the KitKat `IBCMListener` descriptor and `out byte[]`
+  callbacks for the Java EV mod. We do not use that path; the NDG C shim is
+  independent.
+
 ## Licence
 
 - NDG is GPL-3.0; this repo is AGPL-3.0. GPLv3 code can be combined into an

@@ -28,6 +28,20 @@ rw_data/aa/bin/aa-tile-remove.sh # remove o tile AA do menu e restaura o QML
 `aa-http` é o cliente HTTP mínimo (o carro não tem `wget`/`curl`):
 `POST /carplay/start`, `POST /mode?value=client`, `GET /status`.
 
+## Perfis e Bluetooth
+
+`aa-profile-bt.sh` (chamado no `aa-on.sh` e a cada 4 s pelo `aa-watch.sh`)
+autoriza só o telemóvel do perfil ativo:
+
+```sh
+/rw_data/aa/bin/aa-profile-bt.sh --status
+/rw_data/aa/bin/aa-profile-bt.sh --force
+```
+
+O mapa telemóvel↔perfil fica em `/rw_data/aa/profile-bt.conf` (fora do git;
+sample em `scripts/aa/profile-bt.conf.sample`). Detalhes e limitações em
+[`docs/20-profile-bluetooth.md`](20-profile-bluetooth.md).
+
 ## Tile removido
 
 O tile AA do menu principal foi retirado a pedido do owner; o backup do QML
