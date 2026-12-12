@@ -9,8 +9,8 @@ UNIT=/etc/systemd/system/aa-boot.service
 
 if [ "${1:-}" = "--remove" ]; then
     mount -o remount,rw / 2>/dev/null || true
-    systemctl disable --now aa-boot.service 2>/dev/null || true
-    rm -f "$UNIT" "$AA/boot_aa"
+    systemctl disable --now aa-boot.service aa-watch.service 2>/dev/null || true
+    rm -f "$UNIT" /etc/systemd/system/aa-watch.service "$AA/boot_aa"
     systemctl daemon-reload 2>/dev/null || true
     mount -o remount,ro / 2>/dev/null || true
     echo "aa-control removed"
@@ -25,15 +25,18 @@ cp -f "$DIR/aa-off.sh" "$AA/bin/aa-off.sh"
 cp -f "$DIR/aa-status.sh" "$AA/bin/aa-status.sh"
 cp -f "$DIR/aa-tile-remove.sh" "$AA/bin/aa-tile-remove.sh"
 cp -f "$DIR/aa-fw-5277.sh" "$AA/bin/aa-fw-5277.sh"
+cp -f "$DIR/aa-watch.sh" "$AA/bin/aa-watch.sh"
 cp -f "$DIR/../usb/pull-all.sh" "$AA/bin/pull-all.sh"
 [ -f "$DIR/aa-http" ] && cp -f "$DIR/aa-http" "$AA/bin/aa-http"
-chmod 755 "$AA/bin/aa-ap-toggle.sh" "$AA/bin/aa-boot.sh" "$AA/bin/aa-on.sh" "$AA/bin/aa-off.sh" "$AA/bin/aa-status.sh" "$AA/bin/aa-tile-remove.sh" "$AA/bin/aa-fw-5277.sh" "$AA/bin/pull-all.sh"
+chmod 755 "$AA/bin/aa-ap-toggle.sh" "$AA/bin/aa-boot.sh" "$AA/bin/aa-on.sh" "$AA/bin/aa-off.sh" "$AA/bin/aa-status.sh" "$AA/bin/aa-tile-remove.sh" "$AA/bin/aa-fw-5277.sh" "$AA/bin/aa-watch.sh" "$AA/bin/pull-all.sh"
 [ -x "$AA/bin/aa-http" ] && chmod 755 "$AA/bin/aa-http"
 
 mount -o remount,rw / 2>/dev/null || true
 cp -f "$DIR/aa-boot.service" "$UNIT"
+cp -f "$DIR/aa-watch.service" /etc/systemd/system/aa-watch.service
 systemctl daemon-reload
-systemctl enable aa-boot.service >/dev/null 2>&1 || true
+systemctl enable aa-boot.service aa-watch.service >/dev/null 2>&1 || true
+systemctl restart aa-watch.service >/dev/null 2>&1 || true
 mount -o remount,ro / 2>/dev/null || true
 
 echo "installed $AA/bin/aa-ap-toggle.sh and $UNIT"
