@@ -47,5 +47,18 @@ partição em `pull-all-out/` (read-only, exclui media/mapas).
   mode; the AP will start on the next boot. To return to IOT, use the UI
   “Desligar AP” or `aa-off.sh`.
 - The AA menu tile was removed and the QML restored; 0 `AaTile` references.
-- The HUD test shim is installed as a runtime bind mount (transparent when
-  `/run/om_hud_own` is absent); it resets on reboot.
+- The HUD test shim was installed as a runtime bind mount; LocalPaperAI has
+  since disabled `libhudshim` by default (`f3dd1ff2`) because the
+  micommanager restart cascade breaks the rear camera. Do not re-enable it;
+  the HUD path now uses direct `0x63E` + `F2` frames.
+- **Recurring boot failure fixed in repo (`81406fa`)**: `aa-boot.service` had
+  a systemd ordering cycle with `wifi-daemon.service` (`After=multi-user.target`)
+  and was deleted from every boot transaction. The unit now declares
+  `After=multi-user.target ...`; `aa-on.sh` waits for the vbtd D-Bus adapter,
+  starts a ListenSPP/bridge keepalive, retries the cold-boot 5 GHz AP and
+  re-applies the `:5277` firewall. **Redeploy `aa-boot.service` and
+  `aa-on.sh`, then reboot to validate.**
+- Repos watched: bRANC9/hkg_SCOURGE, nickles-lee/hkg_SCOURGE,
+  LocalPaperAI/ioniq6-carplay (now `addioCable-HyundaiCarplay`),
+  LocalPaperAI/hey-ioniq, rastalr/gen5w-wireless-aa, cohaolain/ndg,
+  f-io/LIVI, JaredReabow/ioniq-5-Reverse-Engineering, MurzzZ/gen5w_l-s5w_l.

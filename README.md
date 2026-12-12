@@ -113,7 +113,8 @@ package layout; it is not a standalone build.
 | Charge Port → HA → plug | **Car-validated** | webhook + automation + physical plug confirmed |
 | Climate tile (INT/EXT) | **Car-validated (visual)** | driver set temp + exterior; no measured cabin sensor |
 | Sensor catalogue | **Car-observed / derived** | names/IDs from the owner's firmware; not every bit layout validated |
-| Android Auto | **Working on our car (2026-12-11, wireless, AP mode)** | The rastalr profile (liblinux patch → core `:5278`, relay `:5277`, WPP via the vbtd tap) ran a full session on our car: phone joined `IONIQ5-CarPlay`, relay accepted `10.10.0.45`, TLS stream until the AP was turned off. Logs/state in `docs/16-aa-working-2026-12-11.md`; lib build `0b30f9aa…` (not rastalr's `9236fb6e…`). |
+| Android Auto | **Working on our car (2026-12-11, wireless, AP mode); boot autostart fixed in repo** | The rastalr profile (liblinux patch → core `:5278`, relay `:5277`, WPP via the vbtd tap) ran a full session: phone joined `IONIQ5-CarPlay`, relay accepted `10.10.0.45`, TLS until AP off. The recurring no-AA-after-power-cycle was a **systemd ordering cycle** in `aa-boot.service` plus a cold-boot vbtd race; fixed in `81406fa` (`After=multi-user.target`, D-Bus wait, ListenSPP keepalive, AP retry). Redeploy + reboot pending. See `docs/16`. |
+| HUD TBT | **Root cause found; demo updated, car test pending** | Cluster worked, windshield HUD stayed blank because the first demo omitted the **`F2` maneuver list on ISO-TP `0x6E7`** and **`0x63E`** turn distance; the HUD ignores the cluster `0x4CC` arrow. Updated `scripts/aa/hud_demo.c` sends `F0`/`F4 00`/`F2`, `0x63E`, `0x640`, `0x4E8` and `F1`, with 310 ms ISO-TP pacing. No `libhudshim`/micommanager restart (that caused the camera failure); see `docs/17`. |
 
 ---
 

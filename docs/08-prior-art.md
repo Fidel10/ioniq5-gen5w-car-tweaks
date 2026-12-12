@@ -188,3 +188,36 @@ into a PTY, runs its own DHCP, and holds `:5288` open for 180 s after the
 phone drops RFCOMM. It reports wireless AA working on 2026-12-08 (video,
 touch, audio) and adds a DPI patch. The README's feature table still says
 "in progress"; the on-car section is the current status.
+
+## LocalPaperAI/hey-ioniq — offline local LLM voice co-pilot (2026-12-12)
+
+[LocalPaperAI/hey-ioniq](https://github.com/LocalPaperAI/hey-ioniq) — GPL-3.0,
+IONIQ 6 `260128`. It is the first real "LLM in the car" implementation we
+found, but it is a **tiny constrained voice co-pilot**, not a general agent:
+
+- Whisper tiny STT + **Qwen3-0.6B-Q4_K_M** (llama.cpp) + MBROLA TTS, all
+  offline; static musl C11 daemon, **SSE4.2 only (0 AVX)** on the Atom A3930.
+- 18 MB core in `/rw_data`; 422 MB model weights stay on USB and load with
+  `--load-mode none`; lazy load, `nice 15`, auto-unload after 90 s, and a
+  `MemAvailable < 580 MB` guard so OEM/AA/CarPlay are not starved.
+- Native 1920×720 **eco3.0 QtQuick app/HUD** (`HeyIoniqApp.qml`), Home tile
+  `99004`; it coexists with `luce`/`ioniqApp`/`addioCable`.
+- It is the **head-unit screen**, not the windshield HUD. Useful for the
+  earlier "local LLM" discussion: the viable path is a sub-1B model +
+  constrained tools + strict resource stewardship, not a general agent.
+
+## 2026-12-12 repo updates (camera/HUD/AA)
+
+- LocalPaperAI renamed the CarPlay project to **`addioCable-HyundaiCarplay`**
+  and shipped `f3dd1ff2` **disabling `libhudshim` by default**: the
+  `micommanager_userspace` restart cascades through systemd and broke the rear
+  camera. This matches our field failure; do not re-enable the shim.
+- The HUD TBT fix is therefore **not** the shim: send `0x63E` plus the `F2`
+  maneuver list on ISO-TP `0x6E7` (and `F0`/`F4 00`), as in LocalPaperAI
+  `hud.rs` / `JacobPantuso/numen-docs`. See `docs/17`.
+- NDG issue #3 (`cheesedasher`, AU 2022 IONIQ 5, fw `240710`) is a
+  **usb2root fork-bomb** report, not HUD TBT. NDG merged PR #1
+  (`0x115→0x4CC` 3D-High) and PR #2 (260319 hashes); 260128 remains supported
+  and our car must stay on 260128 until the rastalr lib is rebuilt there.
+- rastalr added camera-safe restart/4010 ownership notes and AP-side TCP 5277
+  guidance; relevant to our AA boot hardening.

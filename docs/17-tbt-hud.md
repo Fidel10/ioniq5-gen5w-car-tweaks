@@ -127,15 +127,14 @@ With the car parked (0 km/h), writing 3D-High frames to `/dev/ttyS1`:
   `/rw_data/om/mm/libhudshim.so`. With `/run/om_hud_own` fresh the shim
   filters AppNavi frames; the HUD still showed only the speed limit. Shim is
   transparent when the flag is absent; the bind mount resets on reboot.
-- Conclusion: the cluster path is solved; the HUD needs a **different frame,
-  display state or HUD-specific navigation content**. Next: compare the OEM
-  nav's HUD frames while it guides, check the HUD navigation setting, and look
-  for HUD-only IDs (e.g. 0x1E6/0x244) or a different route-state sequence.
+- Conclusion (superseded by the root-cause section below): the cluster path is
+  solved; the HUD does **not** need a different display state. It needs the
+  `F2` maneuver list and `0x63E` turn distance, which the first demo omitted.
 
 ## Root cause of "cluster yes, HUD no" (found 2026-12-12)
 
 Comparing our `scripts/aa/hud_demo.c` against LocalPaperAI's `hud.rs` and
-`JacobPantuso/numen-docs` (`docs/cluster-and-hud.md`) reveals why the cluster
+`JacobPantuso/numen-docs` ([`docs/cluster-and-hud.md`](https://github.com/JacobPantuso/numen-docs/blob/main/docs/cluster-and-hud.md)) reveals why the cluster
 rendered `HUD DEMO` while the windshield HUD showed nothing:
 
 1. **The windshield HUD ignores `0x4CC`'s cluster arrow.** As `numen-docs`
@@ -167,3 +166,23 @@ rendered `HUD DEMO` while the windshield HUD showed nothing:
 `scripts/aa/hud_demo.c` is now updated with `F0`, `BLANK_LIST` + `F2`, 300 ms
 ISO-TP pacing, `0x63E` turn distances, `F1` lane guidance (`0x680`/`0x681`),
 and a full clear sequence, with zero dependency on `libhudshim.so`.
+
+
+### Updated demo and next test
+
+`scripts/aa/hud_demo.c` now sends the missing pieces (compiled as a static
+binary; no `libhudshim.so`, no micommanager restart):
+
+```sh
+gcc -O2 -static -o /tmp/hud_demo scripts/aa/hud_demo.c
+# on the car, parked, HUD on:
+/tmp/hud_demo /dev/ttyS1 15
+```
+
+It writes `0x4CC`/`0x63E`/`0x640`/`0x4E8`, paces `F4 00`, `F0`,
+`F2 00 00` and the `F2` maneuver list by 310 ms on `0x6E7`, and sends the
+`F1` lane graphic on `0x680`/`0x681`. Expected: the **cluster and the
+windshield HUD** show the right turn, distance, bar, street, destination and
+ETA; `clear_hud()` removes everything on exit. If the HUD still ignores it,
+compare the OEM nav's `F2`/`0x63E` bytes while it guides (the HUD setting
+must be on).
