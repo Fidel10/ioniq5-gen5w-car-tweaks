@@ -61,4 +61,5 @@ partição em `pull-all-out/` (read-only, exclui media/mapas).
 - Repos watched: bRANC9/hkg_SCOURGE, nickles-lee/hkg_SCOURGE,
   LocalPaperAI/ioniq6-carplay (now `addioCable-HyundaiCarplay`),
   LocalPaperAI/hey-ioniq, rastalr/gen5w-wireless-aa, cohaolain/ndg,
-  f-io/LIVI, JaredReabow/ioniq-5-Reverse-Engineering, MurzzZ/gen5w_l-s5w_l.
+  willemcvu/egmp-aa-ev-feat, Open-HMG/projection-ev-routing, f-io/LIVI,
+  JaredReabow/ioniq-5-Reverse-Engineering, MurzzZ/gen5w_l-s5w_l.

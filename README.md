@@ -71,6 +71,7 @@ charging, heater/V2L and the status footer.*
   - [Android Auto findings: the factory stack is present](docs/06-aa.md)
   - [Install, backup and rollback notes](docs/07-install.md)
   - [Prior art: reviews of related Gen5W AA and VM research](docs/08-prior-art.md)
+  - [EV routing in Google Maps: what exists and the plan for our car](docs/19-ev-routing.md)
   - [Slow UI: measure processes, memory and QML caches](docs/09-performance.md)
   - [Wi-Fi field notes: the traps that cost us a day](docs/10-wifi-field-notes.md)
 - **Reference code** (first-party files, sanitised):
@@ -115,6 +116,7 @@ package layout; it is not a standalone build.
 | Sensor catalogue | **Car-observed / derived** | names/IDs from the owner's firmware; not every bit layout validated |
 | Android Auto | **Working on our car (2026-12-11, wireless, AP mode); boot autostart fixed in repo** | The rastalr profile (liblinux patch → core `:5278`, relay `:5277`, WPP via the vbtd tap) ran a full session: phone joined `IONIQ5-CarPlay`, relay accepted `10.10.0.45`, TLS until AP off. The recurring no-AA-after-power-cycle was a **systemd ordering cycle** in `aa-boot.service` plus a cold-boot vbtd race; fixed in `81406fa` (`After=multi-user.target`, D-Bus wait, ListenSPP keepalive, AP retry). Redeploy + reboot pending. See `docs/16`. |
 | HUD TBT | **Root cause found; demo updated, car test pending** | Cluster worked, windshield HUD stayed blank because the first demo omitted the **`F2` maneuver list on ISO-TP `0x6E7`** and **`0x63E`** turn distance; the HUD ignores the cluster `0x4CC` arrow. Updated `scripts/aa/hud_demo.c` sends `F0`/`F4 00`/`F2`, `0x63E`, `0x640`, `0x4E8` and `F1`, with 310 ms ISO-TP pacing. No `libhudshim`/micommanager restart (that caused the camera failure); see `docs/17`. |
+| EV routing in Google Maps | **Available via NDG `ev-model`; adaptation pending** | NDG (GPL-3.0) injects a `VehicleEnergyModel` (sensor 23) into `AppProjection`; its validated `libreceiver-lib` sha256 `124796e1…` **matches our car**. SoC/arrival % works on-car on the Inster; our car and the charge curve are untested. `willemcvu/egmp-aa-ev-feat` is on-car proven but US `260507`/NEMESIS and unlicensed; `Open-HMG/projection-ev-routing` is AGPL, untested, US builds. See `docs/19`. |
 
 ---
 
