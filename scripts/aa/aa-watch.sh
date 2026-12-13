@@ -31,6 +31,8 @@ wifi_state(){
     ip -s link show wlan0 2>/dev/null
     echo "--- /proc/net/arp"
     cat /proc/net/arp 2>/dev/null
+    echo "--- /proc/net/tcp (149D/149E)"
+    grep -E ':149D|:149E' /proc/net/tcp 2>/dev/null
 }
 
 telemetry_sample(){
@@ -60,6 +62,12 @@ telemetry_sample(){
 
 snapshot(){
     reason=$1
+    avail=$(df -k /rw_data 2>/dev/null | awk 'END{print $4}')
+    case "$avail" in ''|*[!0-9]*) avail=999999 ;; esac
+    if [ "$avail" -lt 32768 ]; then
+        log "snapshot skipped ($reason): /rw_data free ${avail}K"
+        return 0
+    fi
     ts=$(date -u +%Y%m%dT%H%M%SZ 2>/dev/null)
     d="$OUT/$ts-$reason"
     mkdir -p "$d"
@@ -75,8 +83,10 @@ snapshot(){
         cat /rw_data/wifi/status.json 2>/dev/null
         echo "--- meminfo"
         head -5 /proc/meminfo 2>/dev/null
+        echo "--- df /rw_data"
+        df -k /rw_data 2>/dev/null
         echo "--- mounts"
-        mount 2>/dev/null | grep -E "liblinux|libdlt|iap2"
+        grep -E "liblinux|libdlt|iap2" /proc/mounts 2>/dev/null
     } > "$d/meta.txt" 2>&1
     wifi_state > "$d/wifi.txt" 2>&1
     for f in /tmp/aa_relay.log /rw_data/aa/aa_on.log /rw_data/aa/keepalive.log \
@@ -85,9 +95,9 @@ snapshot(){
         [ -f "$f" ] && cp "$f" "$d/$(basename "$f")" 2>/dev/null
     done
     tail -300 /rw_data/wifi/daemon.log 2>/dev/null > "$d/wifi-daemon.log"
-    dmesg 2>/dev/null | grep -iE "dhd|wlan|deauth|disassoc|beacon|roam|coex|txfail" \
+    dmesg 2>/dev/null | grep -iE "dhd|wlan|cfg80211|mac80211|brcm|mlan|WLC_E|deauth|disassoc|beacon|roam|coex|txfail" \
         | tail -160 > "$d/dmesg-wifi.txt"
-    dmesg 2>/dev/null | tail -150 > "$d/dmesg.txt"
+    ( dmesg -T 2>/dev/null || dmesg 2>/dev/null ) | tail -150 > "$d/dmesg.txt"
     journalctl -b --no-pager 2>/dev/null | tail -250 > "$d/journal.txt"
     ls -1dt "$OUT"/* 2>/dev/null | tail -n +11 | while read -r old; do rm -rf "$old"; done
     log "snapshot $d ($reason)"
@@ -100,6 +110,7 @@ last_closed=$(grep -c 'phone closed' /tmp/aa_relay.log 2>/dev/null || true)
 case "$last_closed" in ''|*[!0-9]*) last_closed=0 ;; esac
 ping_fail=0
 last_wifi_snap=0
+last_drop_snap=0
 log "watchdog start app=${last_app:-none} relay=${last_relay:-none} bridge=${last_bridge:-none} closed=$last_closed"
 tick=0
 while :; do
@@ -125,7 +136,13 @@ while :; do
         if [ "$closed" -lt "$last_closed" ]; then
             last_closed=$closed          # relay log rotated
         elif [ "$closed" -gt "$last_closed" ]; then
-            snapshot "session-drop"
+            now_drop=$(date +%s 2>/dev/null || echo 0)
+            if [ $((now_drop - last_drop_snap)) -ge 60 ]; then
+                snapshot "session-drop"
+                last_drop_snap=$now_drop
+            else
+                log "session-drop suppressed (cooldown)"
+            fi
             last_closed=$closed
             ping_fail=0
         fi
