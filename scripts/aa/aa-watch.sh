@@ -18,6 +18,17 @@ phone_ip(){
     awk '$1 ~ /^10\.10\.0\./ && $4 != "00:00:00:00:00:00" {print $1; exit}' /proc/net/arp 2>/dev/null
 }
 
+assoc_count(){
+    grep -h -c 'max_sta_exceeded' /rw_data/wifi/ap.log /rw_data/wifi/wpa_supplicant.log 2>/dev/null \
+        | awk '{s+=$1} END{print s+0}'
+}
+
+ap_active(){
+    grep -q '"ap_active":true' /rw_data/wifi/status.json 2>/dev/null && return 0
+    iw dev wlan0 info 2>/dev/null | grep -q 'type AP' && return 0
+    return 1
+}
+
 wifi_state(){
     echo "--- iw dev"
     iw dev 2>/dev/null
@@ -95,6 +106,8 @@ snapshot(){
         [ -f "$f" ] && cp "$f" "$d/$(basename "$f")" 2>/dev/null
     done
     tail -300 /rw_data/wifi/daemon.log 2>/dev/null > "$d/wifi-daemon.log"
+    tail -200 /rw_data/wifi/ap.log 2>/dev/null > "$d/ap.log"
+    tail -200 /rw_data/wifi/wpa_supplicant.log 2>/dev/null > "$d/wpa_supplicant.log"
     dmesg 2>/dev/null | grep -iE "dhd|wlan|cfg80211|mac80211|brcm|mlan|WLC_E|deauth|disassoc|beacon|roam|coex|txfail" \
         | tail -160 > "$d/dmesg-wifi.txt"
     ( dmesg -T 2>/dev/null || dmesg 2>/dev/null ) | tail -150 > "$d/dmesg.txt"
@@ -111,6 +124,9 @@ case "$last_closed" in ''|*[!0-9]*) last_closed=0 ;; esac
 ping_fail=0
 last_wifi_snap=0
 last_drop_snap=0
+last_assoc=$(assoc_count)
+case "$last_assoc" in ''|*[!0-9]*) last_assoc=0 ;; esac
+last_assoc_snap=0
 log "watchdog start app=${last_app:-none} relay=${last_relay:-none} bridge=${last_bridge:-none} closed=$last_closed"
 tick=0
 while :; do
@@ -145,6 +161,24 @@ while :; do
             fi
             last_closed=$closed
             ping_fail=0
+        fi
+    fi
+
+    # AP association failures (the second phone hitting carplay_max_sta=1).
+    if ap_active; then
+        assoc=$(assoc_count)
+        case "$assoc" in ''|*[!0-9]*) assoc=0 ;; esac
+        if [ "$assoc" -lt "$last_assoc" ]; then
+            last_assoc=$assoc
+        elif [ "$assoc" -gt "$last_assoc" ]; then
+            now_assoc=$(date +%s 2>/dev/null || echo 0)
+            if [ $((now_assoc - last_assoc_snap)) -ge 60 ]; then
+                snapshot "wifi-assoc"
+                last_assoc_snap=$now_assoc
+            else
+                log "wifi-assoc suppressed (cooldown)"
+            fi
+            last_assoc=$assoc
         fi
     fi
 
