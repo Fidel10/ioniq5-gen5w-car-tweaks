@@ -127,7 +127,9 @@ last_bridge=$(pidof aa_spp_bridge_ap 2>/dev/null | awk '{print $1}')
 last_closed=$(grep -c 'phone closed' /tmp/aa_relay.log 2>/dev/null || true)
 case "$last_closed" in ''|*[!0-9]*) last_closed=0 ;; esac
 ping_fail=0
+slow_count=0
 last_wifi_snap=0
+last_slow_snap=0
 last_drop_snap=0
 last_assoc=$(assoc_count)
 case "$last_assoc" in ''|*[!0-9]*) last_assoc=0 ;; esac
@@ -187,19 +189,34 @@ while :; do
         fi
     fi
 
-    # every 10 s while an AA TCP session is up: sample the Wi-Fi link
-    if session_active && [ $((tick % 5)) -eq 0 ]; then
+    # every 2 s while an AA TCP session is up: sample the Wi-Fi link
+    if session_active; then
         telemetry_sample
-        if [ "${ping_ms:-}" = "loss" ] 2>/dev/null; then
+        if [ "${ping_ms:-}" = "loss" ]; then
             ping_fail=$((ping_fail + 1))
         else
             ping_fail=0
         fi
+        slow=0
+        case "${ping_ms:-}" in
+            ''|'-'|'loss') ;;
+            *) if awk -v p="$ping_ms" 'BEGIN{exit !(p+0 > 500)}'; then slow=1; fi ;;
+        esac
+        if [ "$slow" = "1" ]; then
+            slow_count=$((slow_count + 1))
+        else
+            slow_count=0
+        fi
         now=$(date +%s 2>/dev/null || echo 0)
-        if [ "$ping_fail" -ge 3 ] && [ $((now - last_wifi_snap)) -ge 120 ]; then
+        if [ "$ping_fail" -ge 2 ] && [ $((now - last_wifi_snap)) -ge 120 ]; then
             snapshot "wifi-loss"
             last_wifi_snap=$now
             ping_fail=0
+        fi
+        if [ "$slow_count" -ge 1 ] && [ $((now - last_slow_snap)) -ge 120 ]; then
+            snapshot "wifi-slow"
+            last_slow_snap=$now
+            slow_count=0
         fi
     fi
 
