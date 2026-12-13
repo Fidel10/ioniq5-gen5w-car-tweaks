@@ -1,12 +1,62 @@
 #!/bin/sh
 # AA crash watchdog: snapshot logs when AppProjection/relay/bridge restarts,
-# and keep a rolling relay-history for session drops without a process restart.
+# when the AA session drops, and when the Wi-Fi link to the phone looks bad.
+# Keeps a rolling relay history and a Wi-Fi telemetry ring in /tmp.
 set -u
 AA=/rw_data/aa
 OUT=$AA/crashes
 LOG=$AA/watchdog.log
+TELEM=/tmp/aa-wifi-telemetry.log
 mkdir -p "$OUT"
 log(){ echo "$(date -u 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
+
+session_active(){
+    awk 'NR>1 && $2 ~ /:149D$/ && $4=="01"{f=1} END{exit !f}' /proc/net/tcp 2>/dev/null
+}
+
+phone_ip(){
+    awk '$1 ~ /^10\.10\.0\./ && $4 != "00:00:00:00:00:00" {print $1; exit}' /proc/net/arp 2>/dev/null
+}
+
+wifi_state(){
+    echo "--- iw dev"
+    iw dev 2>/dev/null
+    echo "--- iw dev wlan0 link"
+    iw dev wlan0 link 2>/dev/null
+    echo "--- iw dev wlan0 station dump"
+    iw dev wlan0 station dump 2>/dev/null
+    echo "--- /proc/net/wireless"
+    cat /proc/net/wireless 2>/dev/null
+    echo "--- ip -s link show wlan0"
+    ip -s link show wlan0 2>/dev/null
+    echo "--- /proc/net/arp"
+    cat /proc/net/arp 2>/dev/null
+}
+
+telemetry_sample(){
+    ts=$(date -u +%H:%M:%S 2>/dev/null)
+    ip=$(phone_ip)
+    ping_ms="-"
+    if [ -n "$ip" ]; then
+        ping_ms=$(ping -c 1 -W 1 "$ip" 2>/dev/null \
+            | sed -n 's/.*time=\([0-9.]*\).*/\1/p' | head -1)
+        [ -n "$ping_ms" ] || ping_ms="loss"
+    fi
+    sig="-"; txb="-"; rxb="-"; inactive="-"; txf="-"
+    sd=$(iw dev wlan0 station dump 2>/dev/null)
+    if [ -n "$sd" ]; then
+        sig=$(printf '%s\n' "$sd" | awk '/signal:/{print $2; exit}')
+        txb=$(printf '%s\n' "$sd" | awk '/tx bitrate:/{print $3; exit}')
+        rxb=$(printf '%s\n' "$sd" | awk '/rx bitrate:/{print $3; exit}')
+        txf=$(printf '%s\n' "$sd" | awk '/tx failed:/{print $3; exit}')
+        inactive=$(printf '%s\n' "$sd" | awk '/inactive time:/{print $3; exit}')
+    fi
+    lq=$(awk '$1 ~ /^wlan0:/{print $2, $3, $4; exit}' /proc/net/wireless 2>/dev/null)
+    printf '%s ip=%s ping=%s sig=%s txbit=%s rxbit=%s txfail=%s inactive=%s lq=%s\n' \
+        "$ts" "${ip:--}" "$ping_ms" "${sig:--}" "${txb:--}" "${rxb:--}" \
+        "${txf:--}" "${inactive:--}" "${lq:--}" >> "$TELEM" 2>/dev/null
+    tail -600 "$TELEM" > "$TELEM.tmp" 2>/dev/null && mv -f "$TELEM.tmp" "$TELEM"
+}
 
 snapshot(){
     reason=$1
@@ -28,10 +78,15 @@ snapshot(){
         echo "--- mounts"
         mount 2>/dev/null | grep -E "liblinux|libdlt|iap2"
     } > "$d/meta.txt" 2>&1
+    wifi_state > "$d/wifi.txt" 2>&1
     for f in /tmp/aa_relay.log /rw_data/aa/aa_on.log /rw_data/aa/keepalive.log \
-             /rw_data/aa/aa_spp.log /tmp/ev_aa_model.log /rw_data/aa/relay-history.log; do
+             /rw_data/aa/aa_spp.log /tmp/ev_aa_model.log /rw_data/aa/relay-history.log \
+             "$TELEM"; do
         [ -f "$f" ] && cp "$f" "$d/$(basename "$f")" 2>/dev/null
     done
+    tail -300 /rw_data/wifi/daemon.log 2>/dev/null > "$d/wifi-daemon.log"
+    dmesg 2>/dev/null | grep -iE "dhd|wlan|deauth|disassoc|beacon|roam|coex|txfail" \
+        | tail -160 > "$d/dmesg-wifi.txt"
     dmesg 2>/dev/null | tail -150 > "$d/dmesg.txt"
     journalctl -b --no-pager 2>/dev/null | tail -250 > "$d/journal.txt"
     ls -1dt "$OUT"/* 2>/dev/null | tail -n +11 | while read -r old; do rm -rf "$old"; done
@@ -41,7 +96,11 @@ snapshot(){
 last_app=$(pidof AppProjection 2>/dev/null | awk '{print $1}')
 last_relay=$(pidof aa_relay 2>/dev/null | awk '{print $1}')
 last_bridge=$(pidof aa_spp_bridge_ap 2>/dev/null | awk '{print $1}')
-log "watchdog start app=${last_app:-none} relay=${last_relay:-none} bridge=${last_bridge:-none}"
+last_closed=$(grep -c 'phone closed' /tmp/aa_relay.log 2>/dev/null || true)
+case "$last_closed" in ''|*[!0-9]*) last_closed=0 ;; esac
+ping_fail=0
+last_wifi_snap=0
+log "watchdog start app=${last_app:-none} relay=${last_relay:-none} bridge=${last_bridge:-none} closed=$last_closed"
 tick=0
 while :; do
     sleep 2
@@ -57,10 +116,42 @@ while :; do
         snapshot "$reason"
         last_app=$app; last_relay=$relay; last_bridge=$bridge
     fi
-    # every 4 s: enforce per-profile Bluetooth device authorization (Paulo=1, Claudia=2, Convidado=0)
+
+    # AA session dropped without a process restart (relay saw "phone closed").
+    if [ -f /tmp/aa_relay.log ]; then
+        closed=$(grep -c 'phone closed' /tmp/aa_relay.log 2>/dev/null || true)
+        case "$closed" in ''|*[!0-9]*) closed=0 ;; esac
+        case "$closed" in ''|*[!0-9]*) closed=0 ;; esac
+        if [ "$closed" -lt "$last_closed" ]; then
+            last_closed=$closed          # relay log rotated
+        elif [ "$closed" -gt "$last_closed" ]; then
+            snapshot "session-drop"
+            last_closed=$closed
+            ping_fail=0
+        fi
+    fi
+
+    # every 10 s while an AA TCP session is up: sample the Wi-Fi link
+    if session_active && [ $((tick % 5)) -eq 0 ]; then
+        telemetry_sample
+        if [ "${ping_ms:-}" = "loss" ] 2>/dev/null; then
+            ping_fail=$((ping_fail + 1))
+        else
+            ping_fail=0
+        fi
+        now=$(date +%s 2>/dev/null || echo 0)
+        if [ "$ping_fail" -ge 3 ] && [ $((now - last_wifi_snap)) -ge 120 ]; then
+            snapshot "wifi-loss"
+            last_wifi_snap=$now
+            ping_fail=0
+        fi
+    fi
+
+    # every 4 s: enforce per-profile Bluetooth device authorization
     if [ $((tick % 2)) -eq 0 ] && [ -x "$AA/bin/aa-profile-bt.sh" ]; then
         "$AA/bin/aa-profile-bt.sh" >/dev/null 2>&1 || true
     fi
+
     # every 30 s: rolling relay history (session drops without a process restart)
     if [ $((tick % 15)) -eq 0 ]; then
         {
