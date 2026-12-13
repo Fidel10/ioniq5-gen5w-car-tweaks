@@ -103,7 +103,12 @@ snapshot(){
     for f in /tmp/aa_relay.log /rw_data/aa/aa_on.log /rw_data/aa/keepalive.log \
              /rw_data/aa/aa_spp.log /tmp/ev_aa_model.log /rw_data/aa/relay-history.log \
              "$TELEM"; do
-        [ -f "$f" ] && cp "$f" "$d/$(basename "$f")" 2>/dev/null
+        [ -f "$f" ] || continue
+        case "$f" in
+            /tmp/aa_relay.log) tail -2000 "$f" > "$d/aa_relay.log" 2>/dev/null ;;
+            /rw_data/aa/aa_spp.log) tail -2000 "$f" > "$d/aa_spp.log" 2>/dev/null ;;
+            *) cp "$f" "$d/$(basename "$f")" 2>/dev/null ;;
+        esac
     done
     tail -300 /rw_data/wifi/daemon.log 2>/dev/null > "$d/wifi-daemon.log"
     tail -200 /rw_data/wifi/ap.log 2>/dev/null > "$d/ap.log"
