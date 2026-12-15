@@ -222,8 +222,10 @@ while :; do
         fi
     fi
 
-    # every 2 s while an AA TCP session is up: sample the Wi-Fi link
-    if session_active; then
+    # every 2 s while an AA TCP session is up: sample the Wi-Fi link.
+    # Do not treat ping loss as wifi-loss while the AP is still applying the
+    # carplay mode switch (the firmware has no link yet and drops pings).
+    if session_active && ! grep -q '"applying":true' /rw_data/wifi/status.json 2>/dev/null; then
         telemetry_sample
         if [ "${ping_ms:-}" = "loss" ]; then
             ping_fail=$((ping_fail + 1))
