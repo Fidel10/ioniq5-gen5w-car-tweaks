@@ -87,11 +87,11 @@ block_dev(){ # $1 = DEV
     fi
 }
 
-set_priority(){ # $1 = first MAC
+set_autoconnect_off(){
     dbus-send --session --print-reply --reply-timeout=1200 \
         --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
-        /lge1 org.bluez.Adapter.Adapter.v2_0.setAutoConnectPriorityListAttribute \
-        array:string:"$1" >/dev/null 2>&1
+        /lge1 org.bluez.Adapter.Adapter.v2_0.setAutoConnectableAttribute \
+        boolean:false >/dev/null 2>&1
 }
 
 drv=$(get_driver_id)
@@ -123,7 +123,7 @@ case "$drv" in
         log "enforcing profile 1: allow $PAULO_MAC, block $CLAUDIA_MAC [changed=$changed]"
         block_dev "$CLAUDIA_DEV"
         allow_dev "$PAULO_DEV" "$changed"
-        set_priority "$PAULO_MAC"
+        set_autoconnect_off
         printf '%s\n' "$drv" > "$STATE"
     fi
     ;;
@@ -133,7 +133,7 @@ case "$drv" in
         log "enforcing profile 2: allow $CLAUDIA_MAC, block $PAULO_MAC [changed=$changed]"
         block_dev "$PAULO_DEV"
         allow_dev "$CLAUDIA_DEV" "$changed"
-        set_priority "$CLAUDIA_MAC"
+        set_autoconnect_off
         printf '%s\n' "$drv" > "$STATE"
     fi
     ;;
@@ -143,6 +143,7 @@ case "$drv" in
         log "enforcing guest profile: block $PAULO_MAC and $CLAUDIA_MAC [changed=$changed]"
         block_dev "$PAULO_DEV"
         block_dev "$CLAUDIA_DEV"
+        set_autoconnect_off
         printf '%s\n' "$drv" > "$STATE"
     fi
     ;;

@@ -178,8 +178,18 @@ if [ -f "$AA/boot_ev" ] && [ -x "$AA/ev/ndg_inject" ] && [ -f "$AA/ev/ev_aa_mode
     done
     P=$(pidof AppProjection 2>/dev/null | awk '{print $1}')
     if [ -n "$P" ] && ! grep -q ev_aa_model "/proc/$P/maps" 2>/dev/null; then
-        SOC=$(grep -o '"soc_pct":[0-9.]*' /rw_data/battery/status.json 2>/dev/null | head -1 | cut -d: -f2 | cut -d. -f1)
-        [ -n "$SOC" ] || SOC=50
+        SOC=""
+        j=0
+        while [ "$j" -lt 30 ]; do
+            SOC=$(grep -o '"soc_pct":[0-9.]*' /rw_data/battery/status.json 2>/dev/null | head -1 | cut -d: -f2 | cut -d. -f1)
+            if [ -n "$SOC" ] && [ "$SOC" -gt 0 ] && grep -q '"soc_valid":true' /rw_data/battery/status.json 2>/dev/null; then
+                break
+            fi
+            SOC=""
+            j=$((j + 1))
+            sleep 2
+        done
+        [ -n "$SOC" ] || SOC=-1
         BUS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /tmp/session_appmgr.env 2>/dev/null | head -1)
         cat > /tmp/ev_aa_model.conf <<EOF
 EV_AA_CAPACITY_WH=67000

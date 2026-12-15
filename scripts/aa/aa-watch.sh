@@ -131,6 +131,10 @@ slow_count=0
 last_wifi_snap=0
 last_slow_snap=0
 last_drop_snap=0
+last_drop_reset=0
+drop_pending=0
+drop_time=0
+drop_accept=0
 last_assoc=$(assoc_count)
 case "$last_assoc" in ''|*[!0-9]*) last_assoc=0 ;; esac
 last_assoc_snap=0
@@ -166,8 +170,37 @@ while :; do
             else
                 log "session-drop suppressed (cooldown)"
             fi
+            # The phone normally reconnects in ~5 s.  Do not reset the
+            # transport immediately; arm a delayed reset and let the next
+            # loop cancel it if the phone is back.
+            if [ "$drop_pending" != "1" ]; then
+                drop_pending=1
+                drop_time=$now_drop
+                drop_accept=$(grep -c 'accept from' /tmp/aa_relay.log 2>/dev/null || true)
+                case "$drop_accept" in ''|*[!0-9]*) drop_accept=0 ;; esac
+            fi
             last_closed=$closed
             ping_fail=0
+        fi
+    fi
+
+    # Delayed reset: only if the phone did not come back within 15 s.
+    if [ "$drop_pending" = "1" ]; then
+        now_reset=$(date +%s 2>/dev/null || echo 0)
+        accept_now=$(grep -c 'accept from' /tmp/aa_relay.log 2>/dev/null || true)
+        case "$accept_now" in ''|*[!0-9]*) accept_now=0 ;; esac
+        tcp_up=0
+        awk 'NR>1 && $2 ~ /:149D$/ && $4=="01"{f=1} END{exit !f}' /proc/net/tcp 2>/dev/null && tcp_up=1
+        if [ "$tcp_up" = "1" ] || [ "$accept_now" -gt "$drop_accept" ]; then
+            log "session-drop: phone reconnected (accept $drop_accept -> $accept_now, tcp=$tcp_up)"
+            drop_pending=0
+        elif [ $((now_reset - drop_time)) -ge 15 ]; then
+            if [ $((now_reset - last_drop_reset)) -ge 30 ]; then
+                log "session-drop: no reconnect in 15s, resetting AA transport (relay/bridge/ListenSPP)"
+                ( /rw_data/aa/bin/aa-on.sh --prep >> /rw_data/aa/aa_on.log 2>&1 ) &
+                last_drop_reset=$now_reset
+            fi
+            drop_pending=0
         fi
     fi
 
