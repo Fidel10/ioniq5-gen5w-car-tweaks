@@ -3055,15 +3055,17 @@ static void build_status(char *out, size_t n)
         secure_console = atoi(trim(scbuf));
     int active_ssh_port = g_ssh_active_port ? g_ssh_active_port : g_cfg.ssh_port;
 
-    if (connected) wlan_link(ssid, sizeof(ssid), &signal);
+    if (connected && !ap_on) wlan_link(ssid, sizeof(ssid), &signal);
 
     char ssid_e[256], ip_e[128], ap_e[256], msg_e[512];
     char imp_e[512], cps_e[256], cpsk_e[256], bt_e[128], id_e[128];
     char client_e[256], pair_e[512];
     char cur_bssid[32] = "", cur_freq[16] = "";
     char bssid_e[64], freq_e[16];
-    wpa_bssid(cur_bssid, sizeof(cur_bssid));
-    wpa_freq(cur_freq, sizeof(cur_freq));
+    if (!ap_on) {
+        wpa_bssid(cur_bssid, sizeof(cur_bssid));
+        wpa_freq(cur_freq, sizeof(cur_freq));
+    }
     json_escape(bssid_e, sizeof(bssid_e), cur_bssid);
     json_escape(freq_e, sizeof(freq_e), cur_freq);
     json_escape(ssid_e, sizeof(ssid_e), ssid);
