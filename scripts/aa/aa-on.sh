@@ -126,7 +126,7 @@ sleep 1
 
 # Keepalive: re-register ListenSPP and restart bridge if vbtd restarts or finished init late.
 (
-    echo $$ > "$AA/keepalive.pid"
+    # keepalive.pid is written by the parent with the subshell PID ($!), not $$.
     last_vbtd=$(pidof vbtd 2>/dev/null | awk '{print $1}')
     ticks=0
     while :; do
@@ -167,6 +167,7 @@ sleep 1
         fi
     done
 ) >/dev/null 2>&1 &
+echo $! > "$AA/keepalive.pid"
 
 # Wait for the patched core TcpServer before exposing the AP.
 i=0
