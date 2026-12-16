@@ -9,6 +9,14 @@ HTTP=$BIN/aa-http
 LOG=$AA/aa_off.log
 log(){ echo "$(date -u 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
 
+POPUP_XML=/app/share/SystemPopup/popup/noti_popup.xml
+popup_unbind(){
+    grep -q " $POPUP_XML " /proc/mounts 2>/dev/null && umount "$POPUP_XML" 2>/dev/null || true
+    rm -f /tmp/aa/noti_popup.xml 2>/dev/null || true
+}
+
+popup_unbind
+
 [ -x "$HTTP" ] && "$HTTP" POST /mode?value=client >> "$LOG" 2>&1
 if [ -f "$AA/keepalive.pid" ]; then
     kill "$(cat "$AA/keepalive.pid" 2>/dev/null)" 2>/dev/null || true

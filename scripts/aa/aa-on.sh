@@ -15,9 +15,33 @@ BOOT=${1:-}
 log(){ echo "$(date -u 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
 [ "$BOOT" = "--boot" ] && [ ! -f "$AA/boot_aa" ] && exit 0
 
+# OEM Phone Projection popup still says USB; switch the wired-only strings to
+# the OEM "via an approved USB cable or wirelessly" translations RAM-only
+# (reversible, same approach as addioCable f311a26e).
+POPUP_XML=/app/share/SystemPopup/popup/noti_popup.xml
+POPUP_RUN=/tmp/aa/noti_popup.xml
+popup_bind(){
+    [ -f "$POPUP_XML" ] || return 0
+    grep -q " $POPUP_XML " /proc/mounts 2>/dev/null && return 0
+    mkdir -p /tmp/aa
+    if sed -e 's/STR_CST_BTN_USB_AA_CP/STR_CST_PP_WIRE_WIRELESS_ON/g' \
+           -e 's/STR_CST_BTN_CONNECTION_AA_CP/STR_CST_PP_WIRE_WIRELESS_OFF/g' \
+           "$POPUP_XML" > "$POPUP_RUN" 2>/dev/null && [ -s "$POPUP_RUN" ] &&
+       grep -q 'STR_CST_PP_WIRE_WIRELESS_' "$POPUP_RUN"; then
+        chmod 644 "$POPUP_RUN"
+        chsmack -a '_' "$POPUP_RUN" 2>/dev/null || true
+        mount --bind "$POPUP_RUN" "$POPUP_XML" 2>/dev/null && \
+            log "popup UI: wireless Phone Projection text bound" || \
+            log "popup UI: bind failed"
+    else
+        log "popup UI: noti_popup.xml not rewritten"
+    fi
+}
+
 log "aa-on start (arg=${BOOT:-manual})"
 [ -x "$HTTP" ] || { log "missing $HTTP"; exit 1; }
 mkdir -p "$BIN"
+popup_bind
 
 # --- 0. Wait for session bus env and vbtd at boot
 i=0
