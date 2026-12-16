@@ -12,7 +12,7 @@ BB=$DIR/bin/busybox
 IP=10.10.0.1
 
 get() { sed -n "s/^$1=//p" "$CFG" 2>/dev/null | head -n1; }
-SSID=$(get carplay_ssid); [ -n "$SSID" ] || SSID="IONIQ5-CarPlay"
+SSID=$(get carplay_ssid); [ -n "$SSID" ] || SSID="IONIQ5-AA"
 PSK=$(get carplay_psk);   [ -n "$PSK" ]  || PSK="Ioniq5-AP-2026"
 BAND=$(get carplay_band); CH=$(get carplay_channel)
 case "$BAND" in

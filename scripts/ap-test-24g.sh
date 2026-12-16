@@ -41,4 +41,4 @@ systemctl stop ap24g-test.service ap24g-test.timer 2>/dev/null
 systemctl reset-failed ap24g-test.service ap24g-test.timer 2>/dev/null
 systemd-run --unit=ap24g-test --on-active=2 /bin/bash /tmp/ap24g-run.sh
 echo "AGENDADO: AP 2.4GHz ch6 sobe em ~30s; ao fim de 5 min volta a cliente."
-echo "Telemovel: SSID IONIQ5-CarPlay / psk ioniq5ap."
+echo "Telemovel: SSID IONIQ5-AA / psk ioniq5ap."

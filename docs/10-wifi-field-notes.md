@@ -41,7 +41,7 @@ process keeps the old inode) and `systemctl restart wifi-daemon`.
 
 ## 9. Confirmed on 2026-12-01: the 2.4 GHz AP beacons
 
-- SSID `IONIQ5-CarPlay` was visible from ~10 m (kitchen) on **2.4 GHz
+- SSID `IONIQ5-AA` was visible from ~10 m (kitchen) on **2.4 GHz
   channel 6 / 2437 MHz**.
 - Working combination: daemon build `ed8d5fb3…` (AP-capable, not the old
   ConnMan tether), `ap-up.sh` with `killall` + `/proc` (no `pkill`),
@@ -52,7 +52,7 @@ process keeps the old inode) and `systemctl restart wifi-daemon`.
 
 ## 10. Confirmed on 2026-12-01: the 5 GHz AP also works
 
-- SSID `IONIQ5-CarPlay` on **5745 MHz (channel 149)**, phone link
+- SSID `IONIQ5-AA` on **5745 MHz (channel 149)**, phone link
   **780 Mbps**, signal **−32 dB**, phone IPv4 **10.10.0.22** (AP
   `10.10.0.1`).
 - The phone does list 149–165; the earlier "last channel 108" was the

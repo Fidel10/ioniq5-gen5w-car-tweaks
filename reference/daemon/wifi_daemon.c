@@ -697,7 +697,7 @@ static void config_defaults(void)
     str_copy(g_cfg.cp_manufacturer, sizeof(g_cfg.cp_manufacturer), "Hyundai");
     str_copy(g_cfg.cp_model, sizeof(g_cfg.cp_model), "Ioniq 5");
     str_copy(g_cfg.cp_name, sizeof(g_cfg.cp_name), "Ioniq 5");
-    str_copy(g_cfg.cp_ssid, sizeof(g_cfg.cp_ssid), "IONIQ5-CarPlay");
+    str_copy(g_cfg.cp_ssid, sizeof(g_cfg.cp_ssid), "IONIQ5-AA");
     g_cfg.ssh_enabled = false;
     g_cfg.ssh_port = SSH_DEFAULT_PORT;
     str_copy(g_cfg.static_ip, sizeof(g_cfg.static_ip), "192.168.1.228");
@@ -4196,7 +4196,7 @@ int main(int argc, char **argv)
         config_save();
     ensure_car_user();
     if (!g_cfg.cp_ssid[0])
-        str_copy(g_cfg.cp_ssid, sizeof(g_cfg.cp_ssid), "IONIQ5-CarPlay");
+        str_copy(g_cfg.cp_ssid, sizeof(g_cfg.cp_ssid), "IONIQ5-AA");
     if (!g_cfg.cp_psk[0]) {
         random_psk(g_cfg.cp_psk, sizeof(g_cfg.cp_psk));
         config_save();

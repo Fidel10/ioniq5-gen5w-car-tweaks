@@ -61,9 +61,11 @@ if [ "$sha" != "459d9147735a268fb05d225f8e6b4d268985057e553404d9f80cd5bb566e2282
     systemctl restart vbtd.service 2>/dev/null || true
 fi
 
-# --- 3. Wait for vbtd D-Bus adapter to finish cold-boot patchram load, then register SPP
-BUS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /tmp/session_appmgr.env 2>/dev/null | head -1)
-if [ -n "$BUS" ]; then
+# --- 3. SPP registration is deferred until the AP is up (register_spp),
+# so the phone is not told to join Wi-Fi / ConnectSPP before 10.10.0.1.
+register_spp() {
+    BUS=$(sed -n 's/^DBUS_SESSION_BUS_ADDRESS=//p' /tmp/session_appmgr.env 2>/dev/null | head -1)
+    [ -n "$BUS" ] || return 0
     export DBUS_SESSION_BUS_ADDRESS="$BUS"
     i=0
     while [ $i -lt 45 ]; do
@@ -81,7 +83,7 @@ if [ -n "$BUS" ]; then
         /lge1 org.bluez.Adapter.Adapter.v2_0.ListenSPP \
         string:"4DE17A00-52CB-11E6-BDF4-0800200C9A66" string:"Android Auto" >> "$LOG" 2>&1
     [ -x "$BIN/aa-profile-bt.sh" ] && "$BIN/aa-profile-bt.sh" --force
-fi
+}
 
 # --- 4. relay + bridge + keepalive (fresh relay log for the watchdog)
 if [ -f "$AA/keepalive.pid" ]; then
@@ -129,13 +131,15 @@ sleep 1
         # Re-assert ListenSPP at T+15s and T+30s after start in case BSA settled late on cold boot,
         # and keep connectable ONLY while no AA TCP session (:5277 = :149D) is established.
         if ! awk 'NR>1 && $2 ~ /:149D$/ && $4=="01"{f=1} END{exit !f}' /proc/net/tcp 2>/dev/null; then
-            if [ "$ticks" -eq 3 ] || [ "$ticks" -eq 6 ]; then
+            if grep -q '"ap_active":true' /rw_data/wifi/status.json 2>/dev/null; then
+                if [ "$ticks" -eq 3 ] || [ "$ticks" -eq 6 ]; then
+                    dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
+                        /lge1 org.bluez.Adapter.Adapter.v2_0.ListenSPP \
+                        string:"4DE17A00-52CB-11E6-BDF4-0800200C9A66" string:"Android Auto" >/dev/null 2>&1
+                fi
                 dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
-                    /lge1 org.bluez.Adapter.Adapter.v2_0.ListenSPP \
-                    string:"4DE17A00-52CB-11E6-BDF4-0800200C9A66" string:"Android Auto" >/dev/null 2>&1
+                    /lge1 org.bluez.Adapter.Adapter.v2_0.setConnectableAttribute boolean:true >/dev/null 2>&1
             fi
-            dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call \
-                /lge1 org.bluez.Adapter.Adapter.v2_0.setConnectableAttribute boolean:true >/dev/null 2>&1
         fi
     done
 ) >/dev/null 2>&1 &
@@ -164,6 +168,7 @@ fw_on() {
 fw_on
 
 if [ "$BOOT" = "--prep" ]; then
+    register_spp
     log "prep done (relay/bridge/keepalive/firewall ready; AP left to the caller)"
     exit 0
 fi
@@ -238,6 +243,7 @@ if ! ip -4 addr show wlan0 2>/dev/null | grep -q '10.10.0.1'; then
 fi
 fw_on
 log "AP up at 10.10.0.1"
+register_spp
 
 # --- 7. optional watchdog: only if no phone accept (never drops a live session)
 WATCH=${AA_WATCHDOG_SECONDS:-0}

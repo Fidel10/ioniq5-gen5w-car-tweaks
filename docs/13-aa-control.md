@@ -1,7 +1,7 @@
 # 13 — Controlo opt-in do AA (boot + AP)
 
 Objectivo: arrancar o wireless AA com o carro, sem depender de passos
-manuais. O perfil validado é **AP**: o carro sobe `IONIQ5-CarPlay` em
+manuais. O perfil validado é **AP**: o carro sobe `IONIQ5-AA` em
 `10.10.0.1` (ch149/5745), o relay ouve `5277`, o core em `5278`, e o telemóvel
 junta-se ao AP e arranca o AA.
 

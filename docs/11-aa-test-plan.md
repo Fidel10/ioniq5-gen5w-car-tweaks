@@ -37,7 +37,7 @@ falha a verificação).
    restart do `vbtd` com `LD_PRELOAD` só no processo (`systemd-run vbtd-aa`).
 4. Verificar `shim=loaded`, record SDP, perfil Serial Port, ServiceName,
    `rfcomm: create channel 8 -> rc=0` (`ARM_OK`).
-5. **Ligar AP** no ecrã; telemóvel liga-se a `IONIQ5-CarPlay` (10.10.0.x).
+5. **Ligar AP** no ecrã; telemóvel liga-se a `IONIQ5-AA` (10.10.0.x).
 6. **Desligar AP**; `aa-disarm-test.sh`; `aa_wireless_probe.sh`.
 7. Critério: `paired_devices=2`, `shim_maps=0`, log com WPP/`rfcomm: open`.
 

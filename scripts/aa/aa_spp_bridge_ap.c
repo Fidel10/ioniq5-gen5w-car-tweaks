@@ -125,9 +125,10 @@ static int tx_send(uint16_t ch, const unsigned char *data, size_t len)
 #define AA_SEC_WPA2  8
 #define AA_AP_STATIC 0
 
-static char g_ssid[80] = "IONIQ5-AP";
+static char g_ssid[80] = "IONIQ5-AA";
 static char g_psk[160];
 static char g_bssid[32];
+static int g_deferred_ch = -1;
 
 static void chomp(char *s)
 {
@@ -203,7 +204,7 @@ static int load_ap_config(void)
     }
     fclose(f);
     if (!g_ssid[0])
-        snprintf(g_ssid, sizeof(g_ssid), "IONIQ5-AP");
+        snprintf(g_ssid, sizeof(g_ssid), "IONIQ5-AA");
     if (!g_psk[0]) {
         log_line("carplay_psk missing in %s\n", CFG_PATH);
         return -1;
@@ -346,12 +347,34 @@ static size_t build_wpp_endpoint(unsigned char *out, size_t cap)
     return n;
 }
 
+/* The phone must not be told to join the car AP while the daemon is still
+ * applying config or before 10.10.0.1 is up (same boot-race guard as the
+ * CarPlay/iAP2 bridge defers ConnectSPP until Wi-Fi AP + link-local). */
+static int ap_ready(void)
+{
+    FILE *f = fopen("/rw_data/wifi/status.json", "r");
+    char b[4096];
+    size_t n;
+    if (!f) return 0;
+    n = fread(b, 1, sizeof(b) - 1, f);
+    fclose(f);
+    b[n] = 0;
+    return strstr(b, "\"ap_active\":true") != NULL &&
+           strstr(b, "\"applying\":false") != NULL &&
+           strstr(b, "\"ip\":\"10.10.0.1\"") != NULL;
+}
+
 static void aa_on_open(uint16_t ch)
 {
     if (ch < sizeof(g_ch_blocked)) g_ch_blocked[ch] = 0;
     if (relay_session_active()) {
         log_line("aa: ignoring SPP open ch=%u (TCP :5277 session already active)\n", ch);
         if (ch < sizeof(g_ch_blocked)) g_ch_blocked[ch] = 1;
+        return;
+    }
+    if (!ap_ready()) {
+        log_line("aa: SPP open ch=%u; AP not ready - deferring WPP\n", ch);
+        g_deferred_ch = (int)ch;
         return;
     }
     unsigned char ep[32];
@@ -379,6 +402,11 @@ static void aa_on_rx(uint16_t ch, const unsigned char *d, size_t n)
     }
     if (ch < sizeof(g_ch_blocked) && g_ch_blocked[ch]) {
         log_line("aa: ignoring WPP id=%u on blocked ch=%u\n", id, ch);
+        return;
+    }
+    if (!ap_ready()) {
+        log_line("aa: AP not ready; deferring WPP id=%u ch=%u\n", id, ch);
+        g_deferred_ch = (int)ch;
         return;
     }
     if (id == 5) {                         /* WifiVersionResponse */
@@ -491,6 +519,12 @@ int main(int argc, char **argv)
                 used = 0;
                 log_line("rx fifo reopened (inode changed)\n");
             }
+        }
+        if (g_deferred_ch >= 0 && ap_ready()) {
+            uint16_t ch = (uint16_t)g_deferred_ch;
+            g_deferred_ch = -1;
+            log_line("aa: AP ready; retrying WPP on ch=%u\n", ch);
+            aa_on_open(ch);
         }
         struct pollfd p = {.fd = rx, .events = POLLIN};
         int pr = poll(&p, 1, 500);

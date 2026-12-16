@@ -119,20 +119,20 @@ changed=0
 case "$drv" in
 1) # profile 1 -> its phone only
     write_serial "$PAULO_SERIAL"
-    if [ "$changed" = "1" ] || ! is_blocked "$CLAUDIA_DEV" || is_connected "$CLAUDIA_DEV" || is_blocked "$PAULO_DEV"; then
+    if [ "$changed" = "1" ] || ! is_blocked "$CLAUDIA_DEV" || is_connected "$CLAUDIA_DEV" || is_blocked "$PAULO_DEV" || ! is_connected "$PAULO_DEV"; then
         log "enforcing profile 1: allow $PAULO_MAC, block $CLAUDIA_MAC [changed=$changed]"
         block_dev "$CLAUDIA_DEV"
-        allow_dev "$PAULO_DEV" "$changed"
+        allow_dev "$PAULO_DEV" 1
         set_autoconnect_off
         printf '%s\n' "$drv" > "$STATE"
     fi
     ;;
 2) # profile 2 -> its phone only
     write_serial "$CLAUDIA_SERIAL"
-    if [ "$changed" = "1" ] || ! is_blocked "$PAULO_DEV" || is_connected "$PAULO_DEV" || is_blocked "$CLAUDIA_DEV"; then
+    if [ "$changed" = "1" ] || ! is_blocked "$PAULO_DEV" || is_connected "$PAULO_DEV" || is_blocked "$CLAUDIA_DEV" || ! is_connected "$CLAUDIA_DEV"; then
         log "enforcing profile 2: allow $CLAUDIA_MAC, block $PAULO_MAC [changed=$changed]"
         block_dev "$PAULO_DEV"
-        allow_dev "$CLAUDIA_DEV" "$changed"
+        allow_dev "$CLAUDIA_DEV" 1
         set_autoconnect_off
         printf '%s\n' "$drv" > "$STATE"
     fi

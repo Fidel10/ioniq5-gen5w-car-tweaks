@@ -45,4 +45,4 @@ systemctl stop ap5g-test.service ap5g-test.timer 2>/dev/null
 systemctl reset-failed ap5g-test.service ap5g-test.timer 2>/dev/null
 systemd-run --unit=ap5g-test --on-active=2 /bin/bash /tmp/ap5g-run.sh
 echo "AGENDADO: AP 5GHz ch149 sobe em ~30s; ao fim de 5 min volta a cliente."
-echo "Telemovel: SSID IONIQ5-CarPlay / psk ioniq5ap."
+echo "Telemovel: SSID IONIQ5-AA / psk ioniq5ap."

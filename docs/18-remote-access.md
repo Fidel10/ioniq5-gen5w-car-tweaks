@@ -1,7 +1,7 @@
 # 18 — Acesso remoto ao carro (AP mode + GL.iNet + Tailscale)
 
 Objetivo: trabalhar no head unit mesmo quando o carro está em **AP mode**
-(`IONIQ5-CarPlay`, `10.10.0.1`), sem depender de estar em casa.
+(`IONIQ5-AA`, `10.10.0.1`), sem depender de estar em casa.
 
 ## Porque Tailscale no carro não basta
 
@@ -25,7 +25,7 @@ laptop remoto ── Tailscale ──► GL.iNet ──► carro
 - O GL.iNet fica no carro, alimentado por USB-C (5 V/3 A; usar um adaptador
   12 V→USB-C PD).
 - WAN: hotspot do telemóvel por Wi-Fi/USB tethering ou um modem LTE USB.
-- STA/LAN: liga-se ao AP do carro (`IONIQ5-CarPlay`, PSK) e recebe
+- STA/LAN: liga-se ao AP do carro (`IONIQ5-AA`, PSK) e recebe
   `10.10.0.x`.
 - Tailscale no GL.iNet anuncia `10.10.0.0/24` como subnet route; o carro
   continua em AP, sem software novo.
@@ -42,7 +42,7 @@ laptop remoto ── Tailscale ──► GL.iNet ──► carro
 
 1. Atualizar firmware; definir password de admin forte.
 2. Ligar o WAN ao hotspot do telemóvel (ou LTE USB).
-3. Ligar o GL.iNet como **cliente** ao AP do carro (`IONIQ5-CarPlay`) e
+3. Ligar o GL.iNet como **cliente** ao AP do carro (`IONIQ5-AA`) e
    confirmar `ping 10.10.0.1`.
 4. Instalar Tailscale (Applications → Tailscale), autenticar com uma
    **auth key com tag `tag:car`**.

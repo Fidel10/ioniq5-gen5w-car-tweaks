@@ -3,7 +3,7 @@
 #   aa-ap-toggle.sh on      - arm AA at boot, publish ListenSPP, start the AP
 #   aa-ap-toggle.sh off     - remove the boot marker, StopListenSPP, back to client
 #   aa-ap-toggle.sh status  - print mode/IP/listeners
-# The AP is the car's own 5 GHz hotspot (IONIQ5-CarPlay); SSH stays on
+# The AP is the car's own 5 GHz hotspot (IONIQ5-AA); SSH stays on
 # 0.0.0.0:2222, so from an AP client: ssh car@10.10.0.1 -p 2222.
 set -u
 AA=/rw_data/aa
