@@ -106,7 +106,7 @@ register_spp() {
     dbus-send --session --dest=org.bluez.Adapter.Adapter.v2_0_lge1 --type=method_call --print-reply \
         /lge1 org.bluez.Adapter.Adapter.v2_0.ListenSPP \
         string:"4DE17A00-52CB-11E6-BDF4-0800200C9A66" string:"Android Auto" >> "$LOG" 2>&1
-    [ -x "$BIN/aa-profile-bt.sh" ] && "$BIN/aa-profile-bt.sh" --force
+    [ -x "$BIN/aa-profile-bt.sh" ] && AA_NO_SESSION_RESET=1 "$BIN/aa-profile-bt.sh" --force
 }
 
 # --- 4. relay + bridge + keepalive (fresh relay log for the watchdog)

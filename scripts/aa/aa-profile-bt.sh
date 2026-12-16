@@ -148,3 +148,8 @@ case "$drv" in
     fi
     ;;
 esac
+
+if [ "$changed" = "1" ] && [ "${AA_NO_SESSION_RESET:-0}" != "1" ]; then
+    log "profile changed: resetting AA transport to drop the previous phone"
+    "$AA/bin/aa-on.sh" --prep >> "$LOG" 2>&1 &
+fi
