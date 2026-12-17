@@ -161,3 +161,19 @@ rm -f /rw_data/aa/profile-bt.conf
 The original `VBTDevices.json` files are in `/rw_data/aa/backup/`; restore a
 profile file over `/app/data/vbt/<id>/VBTDevices.json` and reboot to return
 to the previous device lists.
+
+## 2026-12-17 — switching profile drops the active AA session
+
+- `aa-profile-bt.sh` calls `aa-on.sh --prep` when `changed=1` (after
+  blocking/disconnecting the previous phone, writing the new allowed serial
+  and allowing/connecting the new phone) so the previous phone's active AA
+  TCP/Wi-Fi session is closed.  `aa-on.sh` calls `aa-profile-bt.sh --force`
+  with `AA_NO_SESSION_RESET=1` from `register_spp` to avoid recursion.
+- `aa-on.sh --prep` restarts relay/bridge (closing the old TCP session) and
+  keeps the AP up.  The keepalive PID in `keepalive.pid` is the background
+  subshell (`$!`), not the main shell (`$$`), so `--prep` does not kill an
+  in-progress `aa-on.sh --boot`.
+- Tested 2026-12-16 19:11:44 UTC: switching profile 2 -> 1 logged
+  `profile changed: resetting AA transport...`, stopped relay/bridge and
+  expelled the previous phone.  The new profile's phone was not present;
+  its entry remains to test.

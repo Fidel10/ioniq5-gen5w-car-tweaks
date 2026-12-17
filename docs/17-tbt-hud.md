@@ -186,3 +186,21 @@ windshield HUD** show the right turn, distance, bar, street, destination and
 ETA; `clear_hud()` removes everything on exit. If the HUD still ignores it,
 compare the OEM nav's `F2`/`0x63E` bytes while it guides (the HUD setting
 must be on).
+
+## 2026-12-17 — status
+
+- `hud_demo` static frames (`F2` on `0x6E7` + `0x63E` + `0x640`/`0x4E8`,
+  `F1` lanes, 310 ms TP pacing) are ready for the windshield-HUD test.
+  Cluster frames were validated earlier; the windshield HUD is still
+  unconfirmed.
+- The live AA→HUD follower is not implemented.  It needs AA navigation
+  extraction (NDG `aa_nav.so` via `ndg_inject`, or
+  `Open-HMG/projection-tbt` PR #13/#16) and an `F2`/`0x63E`/`F1` writer on
+  `/dev/ttyS1`.
+- addioCable roundabout/LHT opcodes (`0x60..0x6B`, `0xC0+k`, `mode=code`,
+  `0x63E`) remain compatible.  No `libhudshim`/`micommanager` restart (rear
+  camera).
+- `f-io/LIVI` `f590fc33` (BT pairing/AVRCP) is a separate head-unit project;
+  no impact.  `LocalPaperAI/ioniq6-carplay` `32c17d70` is the renamed
+  addioCable BluetoothHMI switcher + loopback; the AA adaptation idea is in
+  `docs/16`.
