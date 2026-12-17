@@ -164,23 +164,32 @@ while :; do
             last_closed=$closed          # relay log rotated
         elif [ "$closed" -gt "$last_closed" ]; then
             now_drop=$(date +%s 2>/dev/null || echo 0)
-            if [ $((now_drop - last_drop_snap)) -ge 60 ]; then
-                snapshot "session-drop"
-                last_drop_snap=$now_drop
+            # Switching the daemon to client / tearing down the AP makes the
+            # phone close the TCP session; that is not an AA crash.
+            if grep -q '"applying":true' /rw_data/wifi/status.json 2>/dev/null || ! ap_active; then
+                log "session-drop ignored (AP switching/applying)"
+                last_closed=$closed
+                ping_fail=0
+                drop_pending=0
             else
-                log "session-drop suppressed (cooldown)"
+                if [ $((now_drop - last_drop_snap)) -ge 60 ]; then
+                    snapshot "session-drop"
+                    last_drop_snap=$now_drop
+                else
+                    log "session-drop suppressed (cooldown)"
+                fi
+                # The phone normally reconnects in ~5 s.  Do not reset the
+                # transport immediately; arm a delayed reset and let the next
+                # loop cancel it if the phone is back.
+                if [ "$drop_pending" != "1" ]; then
+                    drop_pending=1
+                    drop_time=$now_drop
+                    drop_accept=$(grep -c 'accept from' /tmp/aa_relay.log 2>/dev/null || true)
+                    case "$drop_accept" in ''|*[!0-9]*) drop_accept=0 ;; esac
+                fi
+                last_closed=$closed
+                ping_fail=0
             fi
-            # The phone normally reconnects in ~5 s.  Do not reset the
-            # transport immediately; arm a delayed reset and let the next
-            # loop cancel it if the phone is back.
-            if [ "$drop_pending" != "1" ]; then
-                drop_pending=1
-                drop_time=$now_drop
-                drop_accept=$(grep -c 'accept from' /tmp/aa_relay.log 2>/dev/null || true)
-                case "$drop_accept" in ''|*[!0-9]*) drop_accept=0 ;; esac
-            fi
-            last_closed=$closed
-            ping_fail=0
         fi
     fi
 
