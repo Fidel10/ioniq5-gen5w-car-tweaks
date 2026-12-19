@@ -93,8 +93,8 @@ on)
         done
     fi
 
-    log "lean on ($*); aa-watch/dlt/keepalive stopped; EV off${2:+ nav=$2}"
-    echo "lean on: aa-watch, DLT, keepalive stopped; EV off."
+    log "lean on ($*); aa-watch/auditd/dlt helpers stopped; DLT daemon kept, offline trace off; keepalive stopped; EV off${2:+ nav=$2}"
+    echo "lean on: aa-watch/auditd/DLT helpers stopped; DLT trace off (daemon kept); keepalive stopped; EV off."
     echo "AP/relay/bridge/phone kept. Test with Maps via AA, phone off car USB."
     ;;
 off)
