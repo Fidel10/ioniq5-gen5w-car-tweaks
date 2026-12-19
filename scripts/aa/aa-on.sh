@@ -125,6 +125,8 @@ rm -f "$AA/aa_relay.pid" "$AA/bridge.pid" /run/iap2bt/txlock
 sleep 1
 
 # Keepalive: re-register ListenSPP and restart bridge if vbtd restarts or finished init late.
+# Skipped permanently while /rw_data/aa/lean exists (lean mode, aa-lean.sh on).
+if [ ! -f "$AA/lean" ]; then
 (
     # keepalive.pid is written by the parent with the subshell PID ($!), not $$.
     last_vbtd=$(pidof vbtd 2>/dev/null | awk '{print $1}')
@@ -168,6 +170,9 @@ sleep 1
     done
 ) >/dev/null 2>&1 &
 echo $! > "$AA/keepalive.pid"
+else
+    log "lean mode: keepalive disabled"
+fi
 
 # Wait for the patched core TcpServer before exposing the AP.
 i=0

@@ -12,9 +12,12 @@
 # What `on` stops:
 #   - aa-watch.service (2 s loop, telemetry/snapshots, 4 s profile loop, resets)
 #   - DLT daemons/units (offline trace ~1 MB/10 s)
+#   - auditd (syscall logging, ~5% CPU)
 #   - aa-on.sh keepalive loop (5 s pidof/restart + ListenSPP re-register)
 #   - EV shim + ev-soc-follow (EV stays off; boot_ev removed)
-#   - optional --freeze-nav: SIGSTOP AppNavi (native nav ~23% CPU)
+#   - optional --freeze-nav: SIGSTOP AppNavi (native nav ~16-23% CPU)
+# Persistent while /rw_data/aa/lean exists: aa-on.sh skips the keepalive on
+# boot/prep too. `off` removes the marker and re-enables services.
 # Kept running: wifi_daemon/AP, aa_relay, aa_spp_bridge_ap, AppProjection,
 #               aa-boot.service, active phone.
 set -u
@@ -37,20 +40,21 @@ on)
         systemctl disable --now "$u" 2>/dev/null || true
     done
 
-    # DLT offline trace/daemons (~100 KB/s writes + CPU).
+    # DLT offline trace (~100 KB/s) + auditd (syscall logging).
     for u in $(systemctl list-unit-files --type=service --no-legend 2>/dev/null \
-               | awk '{print $1}' | grep -i 'dlt' | sort -u); do
+               | awk '{print $1}' | grep -iE 'dlt|auditd' | sort -u); do
         if systemctl is-enabled --quiet "$u" 2>/dev/null || systemctl is-active --quiet "$u" 2>/dev/null; then
             add_state "SERVICE $u"
         fi
         systemctl disable --now "$u" 2>/dev/null || true
     done
-    for p in dlt-daemon dlt-system dlt-receiver dlt-qml; do
+    for p in dlt-daemon dlt-system dlt-receiver dlt-qml auditd; do
         for pid in $(pidof "$p" 2>/dev/null); do
             add_state "PROC $pid"
             kill "$pid" 2>/dev/null || true
         done
     done
+    : > "$AA/lean"
 
     # AA keepalive loop (not a service; restarted by aa-on --boot/prep).
     if [ -f "$AA/keepalive.pid" ]; then
@@ -93,7 +97,10 @@ off)
             systemctl enable --now "$u" 2>/dev/null || true
         done
     fi
-    rm -f "$STATE"
+    if ! grep -q '^SERVICE .*auditd' "$STATE" 2>/dev/null; then
+        systemctl enable --now auditd.service 2>/dev/null || true
+    fi
+    rm -f "$STATE" "$AA/lean"
     # Bring back relay/bridge/keepalive/profile/ListenSPP; AP stays as is.
     if [ -x "$AA/bin/aa-on.sh" ]; then
         setsid "$AA/bin/aa-on.sh" --prep >> "$AA/aa_on.log" 2>&1 < /dev/null &
@@ -103,6 +110,7 @@ off)
     ;;
 status)
     echo "state=$([ -f "$STATE" ] && echo on || echo off)"
+    echo "lean_marker=$([ -f "$AA/lean" ] && echo on || echo off)"
     echo "aa-watch=$(systemctl is-active aa-watch.service 2>/dev/null)"
     echo "dlt=$(pidof dlt-daemon dlt-system 2>/dev/null || echo none)"
     echo "keepalive=$([ -f "$AA/keepalive.pid" ] && cat "$AA/keepalive.pid" 2>/dev/null || echo none)"

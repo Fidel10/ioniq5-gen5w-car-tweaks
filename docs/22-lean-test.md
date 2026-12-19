@@ -9,8 +9,10 @@ sempre o mesmo (`PingNotResponse`/`session-drop`).
 O que fica **ligado**: `wifi_daemon`/AP `IONIQ5-AA`, `aa_relay`,
 `aa_spp_bridge_ap`, `AppProjection`, `vbtd`, telefone/AA, `aa-boot`.
 O que é **parado**: `aa-watch.service` (disabled), unidades/processos DLT,
-loop keepalive (`/rw_data/aa/keepalive.pid`), shim EV (`boot_ev` removido;
-EV fica off), opcionalmente `AppNavi` com `SIGSTOP`.
+`auditd` (syscall logging), loop keepalive (`/rw_data/aa/keepalive.pid`),
+shim EV (`boot_ev` removido; EV fica off), opcionalmente `AppNavi` com
+`SIGSTOP`. O marcador `/rw_data/aa/lean` faz o `aa-on.sh` saltar o keepalive
+também em `--boot`/`--prep`; `aa-lean.sh off` remove-o.
 
 ## Uso (no carro, root, AP/AA já no ar)
 
