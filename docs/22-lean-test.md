@@ -8,11 +8,15 @@ sempre o mesmo (`PingNotResponse`/`session-drop`).
 
 O que fica **ligado**: `wifi_daemon`/AP `IONIQ5-AA`, `aa_relay`,
 `aa_spp_bridge_ap`, `AppProjection`, `vbtd`, telefone/AA, `aa-boot`.
-O que é **parado**: `aa-watch.service` (disabled), unidades/processos DLT,
-`auditd` (syscall logging), loop keepalive (`/rw_data/aa/keepalive.pid`),
-shim EV (`boot_ev` removido; EV fica off), opcionalmente `AppNavi` com
-`SIGSTOP`. O marcador `/rw_data/aa/lean` faz o `aa-on.sh` saltar o keepalive
+O que é **parado**: `aa-watch.service` (disabled), `dlt-system`/`dlt-receive`
+e `dlt-convert`, `auditd` (syscall logging), a **offline trace do DLT**
+(`OfflineTraceFileSize/MaxSize = 0` em `/rw_data/dlt/dlt.conf`; o daemon
+`dlt.service` fica vivo porque `AppProjection`/`AppNavi`/`AppHome` dependem
+dele), loop keepalive (`/rw_data/aa/keepalive.pid`), shim EV (`boot_ev`
+removido; EV fica off), opcionalmente `AppNavi` com `SIGSTOP`. O marcador `/rw_data/aa/lean` faz o `aa-on.sh` saltar o keepalive
 também em `--boot`/`--prep`; `aa-lean.sh off` remove-o.
+Nota: a raiz está `ro`; o `aa-lean.sh` faz `remount,rw /`, `systemctl stop` +
+`disable`, `sync` e volta a `ro` (o `disable --now` falhava).
 
 ## Uso (no carro, root, AP/AA já no ar)
 

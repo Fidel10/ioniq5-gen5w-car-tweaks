@@ -31,30 +31,44 @@ case "${1:-status}" in
 on)
     mkdir -p "$AA"
     [ -f "$STATE" ] || : > "$STATE"
+    ROOT_RW=0
+    mount -o remount,rw / 2>/dev/null && ROOT_RW=1
 
     # Our watchdog: snapshots, 15 s resets, profile loop, telemetry.
     for u in aa-watch.service; do
         if systemctl is-enabled --quiet "$u" 2>/dev/null || systemctl is-active --quiet "$u" 2>/dev/null; then
             add_state "SERVICE $u"
         fi
-        systemctl disable --now "$u" 2>/dev/null || true
+        systemctl stop "$u" 2>/dev/null || true
+        systemctl disable "$u" 2>/dev/null || true
     done
 
-    # DLT offline trace (~100 KB/s) + auditd (syscall logging).
-    for u in $(systemctl list-unit-files --type=service --no-legend 2>/dev/null \
-               | awk '{print $1}' | grep -iE 'dlt|auditd' | sort -u); do
+    # DLT helper services only; keep dlt.service (apps depend on it) and
+    # disable only the offline trace in /rw_data/dlt/dlt.conf.
+    for u in auditd.service dlt-system.service dlt-receive.service; do
         if systemctl is-enabled --quiet "$u" 2>/dev/null || systemctl is-active --quiet "$u" 2>/dev/null; then
             add_state "SERVICE $u"
         fi
-        systemctl disable --now "$u" 2>/dev/null || true
+        systemctl stop "$u" 2>/dev/null || true
+        systemctl disable "$u" 2>/dev/null || true
     done
-    for p in dlt-daemon dlt-system dlt-receiver dlt-qml auditd; do
+    for p in dlt-system dlt-receive dlt-receiver dlt-convert auditd; do
         for pid in $(pidof "$p" 2>/dev/null); do
             add_state "PROC $pid"
             kill "$pid" 2>/dev/null || true
         done
     done
+    DTC=/rw_data/dlt/dlt.conf
+    if [ -f "$DTC" ]; then
+        if [ ! -f "$AA/lean.dlt.conf" ]; then cp -f "$DTC" "$AA/lean.dlt.conf"; fi
+        sed -e 's/^OfflineTraceFileSize[[:space:]]*=.*/OfflineTraceFileSize = 0/' \
+            -e 's/^OfflineTraceMaxSize[[:space:]]*=.*/OfflineTraceMaxSize = 0/' \
+            "$AA/lean.dlt.conf" > "$DTC"
+        systemctl restart dlt.service 2>/dev/null || true
+        sleep 1
+    fi
     : > "$AA/lean"
+    if [ "$ROOT_RW" = "1" ]; then sync; mount -o remount,ro / 2>/dev/null || true; fi
 
     # AA keepalive loop (not a service; restarted by aa-on --boot/prep).
     if [ -f "$AA/keepalive.pid" ]; then
@@ -85,21 +99,32 @@ on)
     ;;
 off)
     if [ ! -f "$STATE" ]; then echo "lean not on"; exit 0; fi
+    ROOT_RW=0
+    mount -o remount,rw / 2>/dev/null && ROOT_RW=1
     while read -r kind val; do
         case "$kind" in
-            SERVICE) systemctl enable --now "$val" 2>/dev/null || true ;;
+            SERVICE) systemctl enable "$val" 2>/dev/null || true; systemctl start "$val" 2>/dev/null || true ;;
             NAV) kill -CONT "$val" 2>/dev/null || true ;;
         esac
     done < "$STATE"
     # If DLT had no systemd unit captured, try the usual names.
     if ! grep -q '^SERVICE .*dlt' "$STATE" 2>/dev/null; then
         for u in dlt.service dlt-daemon.service dlt-system.service; do
-            systemctl enable --now "$u" 2>/dev/null || true
+            systemctl enable "$u" 2>/dev/null || true
+            systemctl start "$u" 2>/dev/null || true
         done
     fi
     if ! grep -q '^SERVICE .*auditd' "$STATE" 2>/dev/null; then
-        systemctl enable --now auditd.service 2>/dev/null || true
+        systemctl enable auditd.service 2>/dev/null || true
+        systemctl start auditd.service 2>/dev/null || true
     fi
+    if [ -f "$AA/lean.dlt.conf" ]; then
+        cp -f "$AA/lean.dlt.conf" /rw_data/dlt/dlt.conf
+        rm -f "$AA/lean.dlt.conf"
+        systemctl restart dlt.service 2>/dev/null || true
+        sleep 1
+    fi
+    if [ "$ROOT_RW" = "1" ]; then sync; mount -o remount,ro / 2>/dev/null || true; fi
     rm -f "$STATE" "$AA/lean"
     # Bring back relay/bridge/keepalive/profile/ListenSPP; AP stays as is.
     if [ -x "$AA/bin/aa-on.sh" ]; then
@@ -112,7 +137,9 @@ status)
     echo "state=$([ -f "$STATE" ] && echo on || echo off)"
     echo "lean_marker=$([ -f "$AA/lean" ] && echo on || echo off)"
     echo "aa-watch=$(systemctl is-active aa-watch.service 2>/dev/null)"
-    echo "dlt=$(pidof dlt-daemon dlt-system 2>/dev/null || echo none)"
+    echo "auditd=$(systemctl is-active auditd.service 2>/dev/null)"
+    echo "dlt=$(pidof dlt-daemon 2>/dev/null || echo none)"
+    echo "dlt_offline=$(grep -E '^OfflineTrace(MaxSize|FileSize)' /rw_data/dlt/dlt.conf 2>/dev/null | tr '\n' ' ')"
     echo "keepalive=$([ -f "$AA/keepalive.pid" ] && cat "$AA/keepalive.pid" 2>/dev/null || echo none)"
     echo "appnavi=$(pidof AppNavi 2>/dev/null | tr '\n' ' ')"
     ;;
