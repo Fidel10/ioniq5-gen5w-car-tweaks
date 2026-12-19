@@ -1,0 +1,115 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 The SCOURGE Project contributors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Lean AA test: stop optional load/logging/watchdogs without touching
+# relay/bridge/AP/phone.  Reversible with `aa-lean.sh off`.
+#
+#   aa-lean.sh on [--freeze-nav]
+#   aa-lean.sh off
+#   aa-lean.sh status
+#
+# What `on` stops:
+#   - aa-watch.service (2 s loop, telemetry/snapshots, 4 s profile loop, resets)
+#   - DLT daemons/units (offline trace ~1 MB/10 s)
+#   - aa-on.sh keepalive loop (5 s pidof/restart + ListenSPP re-register)
+#   - EV shim + ev-soc-follow (EV stays off; boot_ev removed)
+#   - optional --freeze-nav: SIGSTOP AppNavi (native nav ~23% CPU)
+# Kept running: wifi_daemon/AP, aa_relay, aa_spp_bridge_ap, AppProjection,
+#               aa-boot.service, active phone.
+set -u
+AA=/rw_data/aa
+STATE=$AA/lean.state
+LOG=$AA/lean.log
+log(){ echo "$(date -u 2>/dev/null) $*" >> "$LOG" 2>/dev/null; }
+add_state(){ grep -qxF "$1" "$STATE" 2>/dev/null || echo "$1" >> "$STATE"; }
+
+case "${1:-status}" in
+on)
+    mkdir -p "$AA"
+    [ -f "$STATE" ] || : > "$STATE"
+
+    # Our watchdog: snapshots, 15 s resets, profile loop, telemetry.
+    for u in aa-watch.service; do
+        if systemctl is-enabled --quiet "$u" 2>/dev/null || systemctl is-active --quiet "$u" 2>/dev/null; then
+            add_state "SERVICE $u"
+        fi
+        systemctl disable --now "$u" 2>/dev/null || true
+    done
+
+    # DLT offline trace/daemons (~100 KB/s writes + CPU).
+    for u in $(systemctl list-unit-files --type=service --no-legend 2>/dev/null \
+               | awk '{print $1}' | grep -i 'dlt' | sort -u); do
+        if systemctl is-enabled --quiet "$u" 2>/dev/null || systemctl is-active --quiet "$u" 2>/dev/null; then
+            add_state "SERVICE $u"
+        fi
+        systemctl disable --now "$u" 2>/dev/null || true
+    done
+    for p in dlt-daemon dlt-system dlt-receiver dlt-qml; do
+        for pid in $(pidof "$p" 2>/dev/null); do
+            add_state "PROC $pid"
+            kill "$pid" 2>/dev/null || true
+        done
+    done
+
+    # AA keepalive loop (not a service; restarted by aa-on --boot/prep).
+    if [ -f "$AA/keepalive.pid" ]; then
+        kp=$(cat "$AA/keepalive.pid" 2>/dev/null)
+        if [ -n "$kp" ]; then add_state "KEEPALIVE $kp"; kill "$kp" 2>/dev/null || true; fi
+        rm -f "$AA/keepalive.pid"
+    fi
+
+    # Keep the EV shim off during the test.
+    [ -p /tmp/ev_aa_model.cmd ] && echo disarm > /tmp/ev_aa_model.cmd 2>/dev/null || true
+    rm -f "$AA/boot_ev"
+    if [ -f "$AA/ev-soc.pid" ]; then
+        kill "$(cat "$AA/ev-soc.pid" 2>/dev/null)" 2>/dev/null || true
+        rm -f "$AA/ev-soc.pid"
+    fi
+
+    # Optional: freeze native navigation to remove its CPU from the test.
+    if [ "${2:-}" = "--freeze-nav" ]; then
+        for pid in $(pidof AppNavi 2>/dev/null); do
+            add_state "NAV $pid"
+            kill -STOP "$pid" 2>/dev/null || true
+        done
+    fi
+
+    log "lean on ($*); aa-watch/dlt/keepalive stopped; EV off${2:+ nav=$2}"
+    echo "lean on: aa-watch, DLT, keepalive stopped; EV off."
+    echo "AP/relay/bridge/phone kept. Test with Maps via AA, phone off car USB."
+    ;;
+off)
+    if [ ! -f "$STATE" ]; then echo "lean not on"; exit 0; fi
+    while read -r kind val; do
+        case "$kind" in
+            SERVICE) systemctl enable --now "$val" 2>/dev/null || true ;;
+            NAV) kill -CONT "$val" 2>/dev/null || true ;;
+        esac
+    done < "$STATE"
+    # If DLT had no systemd unit captured, try the usual names.
+    if ! grep -q '^SERVICE .*dlt' "$STATE" 2>/dev/null; then
+        for u in dlt.service dlt-daemon.service dlt-system.service; do
+            systemctl enable --now "$u" 2>/dev/null || true
+        done
+    fi
+    rm -f "$STATE"
+    # Bring back relay/bridge/keepalive/profile/ListenSPP; AP stays as is.
+    if [ -x "$AA/bin/aa-on.sh" ]; then
+        setsid "$AA/bin/aa-on.sh" --prep >> "$AA/aa_on.log" 2>&1 < /dev/null &
+    fi
+    log "lean off; services re-enabled, aa-on --prep started"
+    echo "lean off: services re-enabled, aa-on --prep started"
+    ;;
+status)
+    echo "state=$([ -f "$STATE" ] && echo on || echo off)"
+    echo "aa-watch=$(systemctl is-active aa-watch.service 2>/dev/null)"
+    echo "dlt=$(pidof dlt-daemon dlt-system 2>/dev/null || echo none)"
+    echo "keepalive=$([ -f "$AA/keepalive.pid" ] && cat "$AA/keepalive.pid" 2>/dev/null || echo none)"
+    echo "appnavi=$(pidof AppNavi 2>/dev/null | tr '\n' ' ')"
+    ;;
+*)
+    echo "usage: $0 {on [--freeze-nav]|off|status}" >&2
+    exit 2
+    ;;
+esac
