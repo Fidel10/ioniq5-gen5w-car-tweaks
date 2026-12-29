@@ -46,9 +46,24 @@ ip link set wlan0 down >/dev/null 2>&1
 # "wl ap 1" does NOTHING on this firmware (the type stays managed); the
 # AP role is taken with "iw dev wlan0 set type __ap" while still down.
 if [ "$HW" = "a" ]; then
+    # Broadcom bcmdhd SoftAP pre-tuning (while wlan0 is DOWN):
+    # - mpc 0 keeps the chip clock active so bw_cap/vhtmode apply;
+    # - EU 20 MHz HT20 (bw_cap 5g 0x1, vhtmode 0, mimo_bw_cap 0): 40/80 MHz
+    #   doubles adjacent CCA stalls and reaches the CEN DSRC ch161 band;
+    # - wme_apsd 0 avoids U-APSD hangs; scansuppress 1 stops off-channel scans.
+    /usr/sbin/wl -i wlan0 down >>"$LOG" 2>&1
+    /usr/sbin/wl -i wlan0 mpc 0 >>"$LOG" 2>&1
     /usr/sbin/wl -i wlan0 country PT >>"$LOG" 2>&1
+    /usr/sbin/wl -i wlan0 vhtmode 0 >>"$LOG" 2>&1
+    /usr/sbin/wl -i wlan0 mimo_bw_cap 0 >>"$LOG" 2>&1
+    /usr/sbin/wl -i wlan0 wme_apsd 0 >>"$LOG" 2>&1
+    /usr/sbin/wl -i wlan0 bw_cap 5g 0x1 >>"$LOG" 2>&1
     /usr/sbin/wl -i wlan0 chanspec "${CH}/20" >>"$LOG" 2>&1
+    /usr/sbin/wl -i wlan0 scansuppress 1 >>"$LOG" 2>&1
+    /usr/sbin/wl -i wlan0 PM 0 >>"$LOG" 2>&1
     /usr/sbin/wl -i wlan0 chanspec >>"$LOG" 2>&1
+    /usr/sbin/wl -i wlan0 bw_cap 5g >>"$LOG" 2>&1
+    /usr/sbin/wl -i wlan0 vhtmode >>"$LOG" 2>&1
 fi
 
 # The AP role must be taken while the interface is DOWN (the only call
@@ -63,6 +78,10 @@ fi
 # sequence that actually beacons on this unit.
 ip addr flush dev wlan0 >/dev/null 2>&1
 ip addr add $IP/24 dev wlan0 >/dev/null 2>&1
+# SoftAP route TCP metrics for AA media: faster RTO floor and thin-stream
+# linear retransmit from the first loss (kernel 4.1 tcp_init_metrics).
+ip route replace 10.10.0.0/24 dev wlan0 proto kernel scope link src 10.10.0.1 \
+    rto_min 80ms ssthresh 64 >>"$LOG" 2>&1 || true
 
 APCTRL=/var/run/wpa_supplicant_ap
 HIDDEN=$(get carplay_hidden); [ -n "$HIDDEN" ] || HIDDEN=0
@@ -90,6 +109,7 @@ network={
     ssid="$SSID"
     mode=2
     frequency=$FREQ
+    scan_freq=$FREQ
     key_mgmt=WPA-PSK
     proto=RSN
     pairwise=CCMP

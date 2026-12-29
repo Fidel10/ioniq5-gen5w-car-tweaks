@@ -28,4 +28,6 @@ ip link set wlan0 down >/dev/null 2>&1
 iw dev wlan0 set type managed >/dev/null 2>&1 || \
     iw dev wlan0 set type __sta >/dev/null 2>&1
 ip link set wlan0 up >/dev/null 2>&1
+# Clear scansuppress set by ap-up.sh; otherwise client scans fail with BCME_EPERM.
+[ -x /usr/sbin/wl ] && /usr/sbin/wl -i wlan0 scansuppress 0 >/dev/null 2>&1 || true
 exit 0

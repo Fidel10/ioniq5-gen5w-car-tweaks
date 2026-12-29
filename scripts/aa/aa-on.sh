@@ -55,7 +55,7 @@ command -v wl >/dev/null 2>&1 && wl -i wlan0 country AZ 2>/dev/null || true
 
 # --- 1. patched liblinux (persistent; install only if stock and source exists)
 md5=$(md5sum /app/lib/liblinux-head-unit.so 2>/dev/null | cut -d' ' -f1)
-if [ "$md5" != "0b30f9aa55de9a4fe3cbf41e6215cb6f" ]; then
+if [ "$md5" != "a7876c2c6547460d651c1399217d6f01" ]; then
     if [ -f "$LIB" ]; then
         log "installing patched liblinux (was $md5)"
         mount -o remount,rw / 2>/dev/null || true
