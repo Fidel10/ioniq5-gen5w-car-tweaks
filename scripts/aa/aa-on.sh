@@ -276,9 +276,9 @@ fw_on
 log "AP up at 10.10.0.1"
 register_spp
 
-# --- 7. optional watchdog: only if no phone accept (never drops a live session)
+# --- 7. optional watchdog: only if AA_WATCHDOG_SECONDS is explicitly set;
+# never drops a live session. Manual/boot AP stays until the user stops it.
 WATCH=${AA_WATCHDOG_SECONDS:-0}
-[ "$BOOT" = "--boot" ] && WATCH=${AA_WATCHDOG_SECONDS:-300}
 if [ "$WATCH" -gt 0 ]; then
     (
         sleep "$WATCH"
