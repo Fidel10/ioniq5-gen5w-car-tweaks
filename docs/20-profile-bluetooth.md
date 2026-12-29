@@ -177,3 +177,19 @@ to the previous device lists.
   `profile changed: resetting AA transport...`, stopped relay/bridge and
   expelled the previous phone.  The new profile's phone was not present;
   its entry remains to test.
+
+## 2026-12-29 — per-profile phone enforcement removed (manual AA selection)
+
+The owner moved to a Galaxy S24 Ultra and wants to choose the Android Auto
+phone manually on the phone itself. The per-profile enforcement is disabled
+for now:
+- `aa-on.sh` and `aa-watch.sh` no longer call `aa-profile-bt.sh`; the script is
+  left in `/rw_data/aa/bin` for later but is non-executable.
+- `/run/aa_allowed_serial` is removed; `aa_spp_bridge_ap` allows any phone
+  serial (the serial gate only exists while that file is written).
+- `aa-profile-bt.sh` no longer blocks/disconnects the Pixel or connects a
+  chosen phone; all paired devices (OnePlus 8T, Pixel 8a, S24 Ultra) are
+  unblocked via `vbtd`.
+- `AutoConnectable` remains false (the car does not page phones); the phone
+  selected by the user initiates AA. Car profiles (Paulo/Cláudia/Guest) are
+  untouched and the `profile-bt.conf` mapping stays local for later.

@@ -264,10 +264,8 @@ while :; do
         fi
     fi
 
-    # every 4 s: enforce per-profile Bluetooth device authorization
-    if [ $((tick % 2)) -eq 0 ] && [ -x "$AA/bin/aa-profile-bt.sh" ]; then
-        "$AA/bin/aa-profile-bt.sh" >/dev/null 2>&1 || true
-    fi
+    # Per-profile Bluetooth enforcement removed 2026-12-29 (manual AA phone
+    # selection on the phone; all paired phones allowed).
 
     # every 30 s: rolling relay history (session drops without a process restart)
     if [ $((tick % 15)) -eq 0 ]; then
