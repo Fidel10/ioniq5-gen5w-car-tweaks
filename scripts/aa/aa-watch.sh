@@ -146,6 +146,9 @@ while :; do
     app=$(pidof AppProjection 2>/dev/null | awk '{print $1}')
     relay=$(pidof aa_relay 2>/dev/null | awk '{print $1}')
     bridge=$(pidof aa_spp_bridge_ap 2>/dev/null | awk '{print $1}')
+    if [ -z "$last_app" ] && [ -n "$app" ]; then last_app="$app"; fi
+    if [ -z "$last_relay" ] && [ -n "$relay" ]; then last_relay="$relay"; fi
+    if [ -z "$last_bridge" ] && [ -n "$bridge" ]; then last_bridge="$bridge"; fi
     reason=""
     if [ -n "$last_app" ] && [ "$app" != "$last_app" ]; then reason="appprojection"; fi
     if [ -n "$last_relay" ] && [ "$relay" != "$last_relay" ]; then reason="${reason:+$reason+}relay"; fi
