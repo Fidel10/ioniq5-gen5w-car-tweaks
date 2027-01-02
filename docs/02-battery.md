@@ -118,3 +118,34 @@ drop SSH. Keep a backup (`battery_daemon.before-*`) and the service unit.
 
 Status: page/gauge and the door hook are car-validated. SOH/12 V voltage and
 per-cell data remain out of reach on this firmware.
+
+## Home-screen PreHeat tile: manual battery preconditioning toggle
+
+`reference/qml/PreHeatTile.qml` (installed at
+`/app/share/AppHomeScreen/qml_eco3.0/component/PreHeatTile.qml`, backup
+`/rw_data/tweaks/PreHeatTile.before-precondtoggle.qml`) is the battery
+temperature tile on the main screen, next to `TweaksTile` and
+`ChargeDoorTile`. It is now a manual preconditioning toggle:
+
+- tap while off -> `POST http://127.0.0.1:8088/start` (`battery_daemon`
+  preheat/preconditioning); the temperature and label turn **amber**
+  (`#FFB300`) with "A pré-condicionar..." while `state` is
+  `starting`/`preparing`/`active`;
+- when the minimum cell temperature reaches **21 °C**
+  (`TEMP_CUTOFF_C` in the daemon and the Battery page's charging mark),
+  the tile turns **green** (`#39FF88`) with "Pronto"; tap again ->
+  `POST /stop` and back to white;
+- the tile still polls `/status` every 2 s.  A 409 from `/start` with
+  `reason=temp_high` at >=21 °C keeps the green "ready" state; other
+  blocked reasons fall back to off;
+- no Google Maps/AA preconditioning trigger is used; the EV energy-model
+  shim is separate;
+- the daemon's start is only meaningful with the car READY and the BMS
+  accepting the BMU preheat burst; if the BMS does not confirm, the daemon
+  goes `timeout`/unconfirmed and the tile returns to white after the
+  grace window (3 s).
+
+After changing the QML, restart only `AppHomeScreen`
+(`kill $(pidof AppHomeScreen)`; `AppLauncher` relaunches it in ~2 s).  Do
+**not** restart `ApplicationLauncher` (known to break the rear camera) or
+the WiFi/AA stack.  Deployed and loaded on the car 2026-01-02.
