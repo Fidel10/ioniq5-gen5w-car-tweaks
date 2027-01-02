@@ -204,3 +204,25 @@ must be on).
   no impact.  `LocalPaperAI/ioniq6-carplay` `32c17d70` is the renamed
   addioCable BluetoothHMI switcher + loopback; the AA adaptation idea is in
   `docs/16`.
+
+## 2027-01-02 — live AA TBT via NavigationStatusCallback shim (validated)
+
+- `hud_demo` static validated on the windshield HUD: right arrow 250 m
+  projected on glass + 670 m to destination in cluster; no `libhudshim`,
+  no `micommanager` restart.
+- Live AA: `tbt_aa.so` injected into `AppProjection` enables
+  `NavigationStatusService` (`CAndroidAutoMain::setInstanceINavigationStatusServiceCB`
+  with a crash-proof dummy `INavigationStatusServiceCB`) and hooks the
+  `NavigationStatusCallback` vtable (`navigationStatusCallback`,
+  `navigationNextTurnCallback`, `navigationNextTurnDistanceCallback`).
+  It forwards `S/T/D` over `/tmp/aa_tbt.sock` to `aa-tbt-follow`, which
+  writes the validated Gen3 frames (`0x4CC`/`0x4E8`/`0x63E`/`0x640`,
+  `F0`/`F2`/`F1` on `0x6E7`) to `/dev/ttyS1`.
+- Confirmed live: `turn side=1 event=4 road='Estr. da Praia'`,
+  `dist=209..211 time=30..29` (basic PDK 1.5 NavigationStatus events).
+- `aa-tbt-ensure.sh` re-injects both `tbt_aa.so` and `ev_aa_model.so`
+  after an `AppProjection` restart (AP<->client) and restarts
+  `ev-soc-follow` if needed; started by `aa-on.sh`, stopped by `aa-off.sh`.
+- Next: GAL 1.6 upgrade (`0x8006`/`0x8007`/`0x8003`) for destination/ETA,
+  lanes and multi-step preview; preconditioning is still unimplemented
+  (EV model is energy model only).
