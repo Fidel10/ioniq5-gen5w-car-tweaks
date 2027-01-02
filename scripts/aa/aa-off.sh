@@ -29,6 +29,11 @@ fi
 /sbin/start-stop-daemon --stop --pidfile "$AA/aa_relay.pid" --retry TERM/1/KILL/1 2>/dev/null || true
 /sbin/start-stop-daemon --stop --pidfile "$AA/bridge.pid" --retry TERM/1/KILL/1 2>/dev/null || true
 rm -f "$AA/aa_relay.pid" "$AA/bridge.pid"
+if [ -f "$AA/tbt-ensure.pid" ]; then
+    kill "$(cat "$AA/tbt-ensure.pid" 2>/dev/null)" 2>/dev/null || true
+    rm -f "$AA/tbt-ensure.pid"
+fi
+for p in $(pidof aa-tbt-follow 2>/dev/null); do kill "$p" 2>/dev/null || true; done
 [ -x "$BIN/aa-fw-5277.sh" ] && "$BIN/aa-fw-5277.sh" off >> "$LOG" 2>&1
 
 # restore the stock vbtd symlink (the patched one lives only in /tmp)

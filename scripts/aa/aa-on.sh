@@ -247,6 +247,14 @@ EOF
     fi
 fi
 
+# --- 5c. AA TBT nav shim + Gen3 HUD/cluster follower (no libhudshim)
+if [ -f "$AA/tbt/tbt_aa.so" ] && [ -x "$AA/bin/aa-tbt-ensure.sh" ]; then
+    if [ ! -f "$AA/tbt-ensure.pid" ] || ! kill -0 "$(cat "$AA/tbt-ensure.pid" 2>/dev/null)" 2>/dev/null; then
+        setsid "$AA/bin/aa-tbt-ensure.sh" >/dev/null 2>&1 < /dev/null &
+        log "tbt: ensure started"
+    fi
+fi
+
 # --- 6. AP (the daemon has no wget/curl; we ship aa-http)
 i=0
 while [ $i -lt 60 ]; do
